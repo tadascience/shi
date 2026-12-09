@@ -35,3 +35,41 @@ umbrella. [Eigen header guide](https://libeigen.gitlab.io/eigen/docs-nightly/gro
   formatting and static analysis must handle extensionless headers.
   Cross-platform CI must check independent inclusion and installed
   include paths for both distributions.
+
+## MVP
+
+`tada::shi::sexp` is a borrowed handle. Wrapping or copying it leaves
+garbage-collection protection with the caller. A value received as a
+`.Call` argument is reachable for the duration of the call. Protect any
+new R objects as needed before operations that allocate.
+
+Register the DLL's complete set of `.Call` routines in its initializer.
+The compiler derives arity from each function. Parameters are passed by
+value as `SEXP` or `tada::shi::sexp`. A `void` result maps to R's `NULL`.
+
+```cpp
+#include <tada/shi/all>
+#include <R_ext/Visibility.h>
+
+tada::shi::sexp identity(tada::shi::sexp x) { return x; }
+
+extern "C" attribute_visible void R_init_example(DllInfo* dll)
+{
+    tada::shi::register_routines(dll, tada::shi::call<"identity", &identity>);
+}
+```
+
+With `useDynLib(example, .registration = TRUE, .fixes = "C_")` in
+`NAMESPACE`, the R wrapper is `function(x) .Call(C_identity, x)`.
+Registration disables dynamic lookup and requires symbol objects.
+The trampoline translates C++ exceptions into R errors after C++
+exception handling completes. It copies `std::exception::what()` into
+a bounded buffer of 1,023 bytes. R non-local exits require an explicit
+execution boundary wherever they could skip C++ destruction.
+
+CMake installs the headers and the `tada::shi` interface target.
+Standalone consumers supply the R include directory and link to R as
+needed. The `tada.shi` package uses the same headers via `LinkingTo`.
+Run `tools/stage-r-package.sh <new-directory>` to assemble its source
+tree, or `Rscript --vanilla tools/validate.R` to validate both
+installations and run the downstream R integration tests.

@@ -14,8 +14,8 @@ development must not depend on it.
 
 Both native and WebAssembly builds are targets.
 
-The project is at the design stage. There is no code yet: the design
-is recorded in the GitHub issues.
+The public API starts with a borrowed R object handle and native routine
+registration. The GitHub issues record the broader design.
 
 ## Where knowledge lives
 
@@ -143,8 +143,9 @@ cpp11, Rcpp and RInside solve parts of the same problem.
 
 ## Validation
 
-There is no build yet. As code arrives, this section will name the
-build and test commands.
+Run `Rscript --vanilla tools/validate.R` to check the CMake installation,
+assemble and check the R package, and exercise an installed downstream
+package. See the README for the public header convention.
 
 Expected coverage, described in the issues:
 
