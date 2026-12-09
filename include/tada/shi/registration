@@ -43,11 +43,11 @@ T call_argument(SEXP value) noexcept
         return value;
 }
 
-template <auto>
+template <auto Function, typename Signature = decltype(Function)>
 struct call_entry;
 
-template <typename Result, typename... Args, Result (*Function)(Args...)>
-struct call_entry<Function>
+template <auto Function, typename Result, typename... Args>
+struct call_entry<Function, Result (*)(Args...)>
 {
     static_assert((call_object<Args> && ...),
                   "Registered arguments must be SEXP or tada::shi::sexp by value");
@@ -95,6 +95,11 @@ struct call_entry<Function>
         return {name, reinterpret_cast<DL_FUNC>(&invoke), static_cast<int>(sizeof...(Args))};
     }
 };
+
+template <auto Function, typename Result, typename... Args>
+struct call_entry<Function, Result (*)(Args...) noexcept>
+    : call_entry<Function, Result (*)(Args...)>
+{};
 
 template <auto Function>
 concept call_function = requires { call_entry<Function>::definition(""); };
