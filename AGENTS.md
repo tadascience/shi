@@ -141,6 +141,16 @@ cpp11, Rcpp and RInside solve parts of the same problem.
   interaction must be explicit (for example, objects passed between
   them and their preservation stores, see #2).
 
+## Build and packaging
+
+- Use CMake as the primary build system for the standalone C++ library.
+  Keep targets, installation and downstream consumption checks in CMake.
+- Consider Pixi for reproducible contributor and CI environments as
+  toolchain needs grow. The build remains usable with CMake and an
+  independently provisioned toolchain.
+- Follow the [tada.shi package development guide](r-package/CONTRIBUTING.md)
+  for changes to the R distribution.
+
 ## Validation
 
 Run `Rscript --vanilla tools/validate.R` to check the CMake installation,
