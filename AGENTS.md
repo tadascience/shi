@@ -12,7 +12,7 @@ It targets both directions:
 Embedding support is an optional component. Ordinary R package
 development must not depend on it.
 
-Both native and WebAssembly (Emscripten) builds are targets.
+Both native and WebAssembly builds are targets.
 
 The project is at the design stage. There is no code yet: the design
 is recorded in the GitHub issues.
@@ -90,9 +90,10 @@ an explicit design discussion.
 
 - C++20 is the baseline. Do not use C++23 features without an
   explicit decision.
-- Every feature used must work with the supported toolchains,
-  including Emscripten and MSVC.
-- Prefer concepts and `requires` clauses to SFINAE.
+- The supported toolchains are not decided yet. Native and WebAssembly
+  builds are targets, and embedding code paths need Windows/MSVC
+  coverage (#10).
+- Prefer concepts and `requires` clauses to SFINAE for constraints.
 - Prefer RAII and explicit ownership over manual resource management.
 - Use the `Rf_`-prefixed R API names. `R CMD INSTALL` compiles C++
   with `-DR_NO_REMAP` since R 4.5.0.
@@ -138,7 +139,7 @@ cpp11, Rcpp and RInside solve parts of the same problem.
 - Do not reimplement them without a concrete design motivation.
 - Where shi and these libraries coexist in one code base, the
   interaction must be explicit (for example, objects passed between
-  them and their preservation stores).
+  them and their preservation stores, see #2).
 
 ## Validation
 
@@ -167,9 +168,13 @@ existing code bases to shi:
 - From the plain R C API (`SEXP`, `PROTECT`/`UNPROTECT`,
   `R_CallMethodDef`).
 
-Each skill lives in `skills/<name>/SKILL.md`, a Markdown file whose
-front matter gives its `name` and a `description` of when to use it.
-Keep skills independent of any AI provider.
+Each skill lives in `skills/<name>/SKILL.md`, where `<name>` is
+lowercase and hyphenated (for example `migrate-from-rcpp`). The
+Markdown file's front matter gives its `name` and a `description` of
+when to use it. Keep skills independent of any AI provider.
+
+When a task matches a skill's description, read its `SKILL.md` before
+starting.
 
 - A skill only recommends shi APIs that exist. Until an area is
   implemented, its skill covers assessment: an inventory of the
@@ -177,6 +182,7 @@ Keep skills independent of any AI provider.
 - A migration is incremental, and each step is validated by tests.
 - Record the semantic differences a mechanical translation would miss,
   for example copy semantics, implicit unwind protection, RNG scope
-  and argument re-evaluation.
+  (`GetRNGstate`/`PutRNGstate`) and the re-evaluation of language
+  objects passed as call arguments (#4).
 - A migration that reveals a missing capability is a requirement for
   shi: record it in the matching issue.
