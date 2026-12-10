@@ -5,12 +5,12 @@ C++ interoperability with R
 
 Public headers are extensionless and live under `tada/shi/`, mirroring
 the `tada::shi` namespace. The core umbrella header is `<tada/shi/all>`.
-The following paths illustrate the convention. Component names and API
-boundaries remain open.
+Component headers such as `<tada/shi/sexp>`, `<tada/shi/vector>` and
+`<tada/shi/registration>` can be included on their own.
 
 ```cpp
-#include <tada/shi/doubles>
-#include <tada/shi/integers>
+#include <tada/shi/vector>
+#include <tada/shi/registration>
 #include <tada/shi/all>
 ```
 
