@@ -105,8 +105,13 @@ if (generator) {
   run(file.path(prefix, "bin", "shi"), c("generate-r-bindings", consumer))
   cpp <- readLines(file.path(consumer, "src", "shi-routines.cpp"))
   descriptors <- grep("dot_call<", cpp, fixed = TRUE, value = TRUE)
+  source_comments <- grep("^// src/", cpp)
   stopifnot(
-    "tada::shi::sexp second(SEXPREC*, tada::shi::sexp) noexcept;" %in% cpp,
+    identical(cpp[source_comments], c("// src/first.cpp", "// src/second.cpp")),
+    identical(
+      cpp[source_comments[2L] + 1L],
+      "tada::shi::sexp second(SEXPREC*, tada::shi::sexp) noexcept;"
+    ),
     length(descriptors) == 3L,
     all(startsWith(descriptors, "        tada::shi::dot_call<"))
   )

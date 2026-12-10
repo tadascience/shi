@@ -159,12 +159,15 @@ def write_outputs(package, name, routines):
            "", "namespace api {"]
     r = [f"# {MARKER}", "", "api <- new.env(parent = emptyenv())"]
     calls = []
-    for routine, (declaration, parameters) in sorted(routines.items()):
-        cpp.append(declaration)
+    declarations_by_source = {}
+    for routine, (source, declaration, parameters) in sorted(routines.items()):
+        declarations_by_source.setdefault(source, []).append(declaration)
         calls.append(f'tada::shi::dot_call<"{routine}", &::api::{routine}>')
         args = ", ".join(map(r_name, parameters))
         passed = f", {args}" if args else ""
         r.append(f"api${r_name(routine)} <- function({args}) .Call(C_{routine}{passed})")
+    for source, declarations in sorted(declarations_by_source.items()):
+        cpp += ["", f"// {source}", *declarations]
     init = name.replace(".", "_")
     cpp += ["}", "", f'extern "C" attribute_visible void R_init_{init}(DllInfo* dll)', "{"]
     if calls:
@@ -246,8 +249,12 @@ def generate(root):
                     raise ValueError(f"api::{routine} is overloaded")
                 mangled[routine] = symbol
                 definitions_in_file[routine] = parameters
+            if not definitions_in_file:
+                continue
+            source = (Path(entry["directory"]) / entry["file"]).resolve()
+            source = source.relative_to(package.resolve()).as_posix()
             for routine, declaration in function_declarations(entry, definitions_in_file).items():
-                routines[routine] = (declaration, definitions_in_file[routine])
+                routines[routine] = (source, declaration, definitions_in_file[routine])
 
         write_outputs(package, name, routines)
         run([*install, "-l", library, package])
