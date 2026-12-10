@@ -5,7 +5,7 @@ stopifnot(
   identical(names(formals(api$identity)), "value"),
   identical(api$identity(value), value),
   identical(api$configured(value), value),
-  identical(with(api, { sum_integers(40L, 2L) }), 42),
+  identical(parent.env(api), emptyenv()),
   identical(api$second(NULL, value), value),
   identical(names(formals(api$sum_integers)), "..."),
   identical(api$sum_integers(), 0),
@@ -19,4 +19,16 @@ stopifnot(
   identical(api$either(NA, TRUE), TRUE),
   identical(api$twice(21L), 42L),
   identical(names(formals(api$either)), c("left", "right"))
+)
+
+# Calling several routines without api$: attach api while a function runs.
+# Local variables of the caller stay visible.
+sum_twice <- function(first, second) {
+  withr::local_environment(api)
+  sum_integers(first, second) + sum_integers(first, second)
+}
+path <- search()
+stopifnot(
+  identical(sum_twice(40L, 2L), 84),
+  identical(search(), path)
 )
