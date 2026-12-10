@@ -87,7 +87,9 @@ stopifnot(
 consumer_build <- file.path(stage, "installed")
 run("cmake", c("-S", "tests/installed", "-B", consumer_build,
                paste0("-Dshi_DIR=", file.path(prefix, "lib", "cmake", "shi")),
-               paste0("-DR_INCLUDE_DIR=", R.home("include"))))
+               paste0("-DR_INCLUDE_DIR=", R.home("include")),
+               paste0("-DSHI_EXPECTED_VERSION=",
+                      read.dcf(file.path(package, "DESCRIPTION"), "Version")[[1L]])))
 run("cmake", c("--build", consumer_build))
 
 if (generator) {

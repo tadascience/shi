@@ -5,12 +5,12 @@ C++ interoperability with R
 
 Public headers are extensionless and live under `tada/shi/`, mirroring
 the `tada::shi` namespace. The core umbrella header is `<tada/shi/all>`.
-The following paths illustrate the convention. Component names and API
-boundaries remain open.
+Component headers such as `<tada/shi/sexp>`, `<tada/shi/vector>` and
+`<tada/shi/registration>` can be included on their own.
 
 ```cpp
-#include <tada/shi/doubles>
-#include <tada/shi/integers>
+#include <tada/shi/vector>
+#include <tada/shi/registration>
 #include <tada/shi/all>
 ```
 
@@ -152,7 +152,9 @@ auto scaled(doubles_view x, double k)
   containers such as `std::vector` are therefore rejected until explicit
   unwind protection exists (#1).
 
-CMake installs the headers and the `tada::shi` interface target.
+CMake installs the headers and the `tada::shi` interface target, with a
+package version file: `find_package(shi 0.1 CONFIG REQUIRED)` accepts
+any 0.1.x release. The CMake version is the version of tada.shi.
 Standalone consumers supply the R include directory and link to R as
 needed. The [tada.shi](https://github.com/tadascience/tada.shi) package
 distributes the same headers to R packages via `LinkingTo`; it syncs
