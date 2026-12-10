@@ -161,13 +161,17 @@ def write_outputs(package, name, routines):
     for index, (routine, (signature, parameters)) in enumerate(sorted(routines.items())):
         cpp += [f"using shi_signature_{index} = {signature};",
                 f"extern shi_signature_{index} {routine};"]
-        calls.append(f'tada::shi::call<"{routine}", &::api::{routine}>')
+        calls.append(f'tada::shi::dot_call<"{routine}", &::api::{routine}>')
         args = ", ".join(map(r_name, parameters))
         passed = f", {args}" if args else ""
         r.append(f"api${r_name(routine)} <- function({args}) .Call(C_{routine}{passed})")
     init = name.replace(".", "_")
     cpp += ["}", "", f'extern "C" attribute_visible void R_init_{init}(DllInfo* dll)', "{"]
-    cpp.append("    tada::shi::register_routines(" + ", ".join(["dll", *calls]) + ");")
+    if calls:
+        cpp += ["    tada::shi::register_routines(dll,",
+                ",\n".join(f"        {call}" for call in calls) + ");"]
+    else:
+        cpp.append("    tada::shi::register_routines(dll);")
     cpp.append("}")
     r.append("lockEnvironment(api, bindings = TRUE)")
     for file, lines in [(CPP, cpp), (R, r)]:

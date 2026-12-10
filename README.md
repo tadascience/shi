@@ -55,7 +55,8 @@ tada::shi::sexp identity(tada::shi::sexp x) { return x; }
 
 extern "C" attribute_visible void R_init_example(DllInfo* dll)
 {
-    tada::shi::register_routines(dll, tada::shi::call<"identity", &identity>);
+    tada::shi::register_routines(dll,
+        tada::shi::dot_call<"identity", &identity>);
 }
 ```
 

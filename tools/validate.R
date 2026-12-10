@@ -103,6 +103,12 @@ if (generator) {
     file.path(consumer, "R", "shi-routines.R")
   )
   run(file.path(prefix, "bin", "shi"), c("generate-r-bindings", consumer))
+  cpp <- readLines(file.path(consumer, "src", "shi-routines.cpp"))
+  descriptors <- grep("dot_call<", cpp, fixed = TRUE, value = TRUE)
+  stopifnot(
+    length(descriptors) == 3L,
+    all(startsWith(descriptors, "        tada::shi::dot_call<"))
+  )
   run(r, c("CMD", "INSTALL", consumer))
   run(file.path(R.home("bin"), "Rscript"),
       c("--vanilla", file.path(consumer, "tests", "generate.R")))
