@@ -82,6 +82,7 @@ them from a recorded shi commit.
 
 `Rscript --vanilla tools/validate.R` checks the CMake installation,
 checks out tada.shi with the current headers, runs `R CMD check` on it
-and runs the downstream R integration tests. Set `TADA_SHI_SOURCE` to a
-local tada.shi checkout, or `TADA_SHI_REF` to one of its branches, to
-validate against unmerged package changes.
+and runs the downstream R integration tests. It uses the tada.shi branch
+with the same name as the current shi branch when one exists, for joint
+work, and `main` otherwise. Set `TADA_SHI_SOURCE` to a local tada.shi
+checkout, or `TADA_SHI_REF` to one of its branches, to override.

@@ -12,8 +12,31 @@ run <- function(command, args) {
   }
 }
 
-# Check out tada.shi (TADA_SHI_SOURCE names a local checkout, otherwise
-# clone TADA_SHI_REF, default main) and replace its headers with ours.
+# Check out tada.shi and replace its headers with ours. TADA_SHI_SOURCE
+# names a local checkout. Otherwise clone TADA_SHI_REF or, for joint work,
+# the tada.shi branch named like the current shi branch, or main.
+tada_shi_url <- "https://github.com/tadascience/tada.shi"
+tada_shi_ref <- function() {
+  ref <- Sys.getenv("TADA_SHI_REF")
+  if (nzchar(ref)) {
+    return(ref)
+  }
+  branch <- Sys.getenv("GITHUB_HEAD_REF", Sys.getenv("GITHUB_REF_NAME"))
+  if (!nzchar(branch)) {
+    branch <- suppressWarnings(system2("git", c("branch", "--show-current"),
+                                       stdout = TRUE, stderr = FALSE))
+  }
+  if (length(branch) == 1L && nzchar(branch) && branch != "main") {
+    heads <- suppressWarnings(system2(
+      "git", c("ls-remote", "--heads", tada_shi_url, shQuote(branch)),
+      stdout = TRUE, stderr = FALSE
+    ))
+    if (length(heads) > 0L) {
+      return(branch)
+    }
+  }
+  "main"
+}
 source <- Sys.getenv("TADA_SHI_SOURCE")
 if (nzchar(source)) {
   dir.create(package)
@@ -22,9 +45,10 @@ if (nzchar(source)) {
     package, recursive = TRUE
   )))
 } else {
-  run("git", c("clone", "--quiet", "--depth", "1",
-               "--branch", Sys.getenv("TADA_SHI_REF", "main"),
-               "https://github.com/tadascience/tada.shi", package))
+  ref <- tada_shi_ref()
+  message("Checking tada.shi ", ref)
+  run("git", c("clone", "--quiet", "--depth", "1", "--branch", ref,
+               tada_shi_url, package))
 }
 unlink(file.path(package, "inst", "include", "tada"), recursive = TRUE)
 dir.create(file.path(package, "inst", "include"), recursive = TRUE, showWarnings = FALSE)
