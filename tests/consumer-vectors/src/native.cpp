@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cstddef>
 #include <numeric>
 #include <ranges>
 
@@ -118,6 +119,59 @@ SEXP short_regions(int n)
     return R_new_altrep(short_regions_class, Rf_ScalarInteger(n), R_NilValue);
 }
 
+// ALTREP logical and raw vectors of length n, with the same short region
+// reads and no data pointer: any attempt to materialize them is an R error.
+// Elements cycle through TRUE, FALSE, NA, and through the bytes 0..255.
+R_altrep_class_t short_logicals_class;
+R_altrep_class_t short_raws_class;
+
+int short_logical_value(R_xlen_t i)
+{
+    const int values[] = {TRUE, FALSE, NA_LOGICAL};
+    return values[i % 3];
+}
+
+Rbyte short_raw_value(R_xlen_t i) { return static_cast<Rbyte>(i % 256); }
+
+int short_logicals_elt(SEXP, R_xlen_t i) { return short_logical_value(i); }
+
+Rbyte short_raws_elt(SEXP, R_xlen_t i) { return short_raw_value(i); }
+
+template <typename T, T (*value)(R_xlen_t)>
+R_xlen_t short_get_region(SEXP x, R_xlen_t i, R_xlen_t n, T* buffer)
+{
+    const R_xlen_t count = std::min({n, R_xlen_t{2}, short_regions_length(x) - i});
+    for (R_xlen_t k = 0; k < count; ++k)
+        buffer[k] = value(i + k);
+    return count;
+}
+
+SEXP short_logicals(int n)
+{
+    return R_new_altrep(short_logicals_class, Rf_ScalarInteger(n), R_NilValue);
+}
+
+SEXP short_raws(int n)
+{
+    return R_new_altrep(short_raws_class, Rf_ScalarInteger(n), R_NilValue);
+}
+
+logicals_view copy_logicals(logicals_view x) { return x; }
+raws_view copy_raws(raws_view x) { return x; }
+
+logical logical_element(logicals_view x, int i) { return x[i]; }
+logical checked_logical_element(logicals_view x, int i) { return x.at(i); }
+int raw_element(raws_view x, int i) { return std::to_integer<int>(x.begin()[i]); }
+
+int raw_total(raws_view x)
+{
+    return std::accumulate(x.begin(), x.end(), 0,
+                           [](int a, std::byte b) { return a + std::to_integer<int>(b); });
+}
+
+bool logicals_have_span(logicals_view x) { return x.span().has_value(); }
+bool raws_have_span(raws_view x) { return x.span().has_value(); }
+
 // A range that throws during result conversion, caught in C++: the
 // conversion must leave R's protection stack balanced.
 int caught_conversion_error(vector_view<int> x)
@@ -147,6 +201,17 @@ extern "C" attribute_visible void R_init_shivectors(DllInfo* dll)
     R_set_altinteger_Elt_method(short_regions_class, short_regions_elt);
     R_set_altinteger_Get_region_method(short_regions_class, short_regions_get_region);
 
+    short_logicals_class = R_make_altlogical_class("short_logicals", "shivectors", dll);
+    R_set_altrep_Length_method(short_logicals_class, short_regions_length);
+    R_set_altlogical_Elt_method(short_logicals_class, short_logicals_elt);
+    R_set_altlogical_Get_region_method(short_logicals_class,
+                                       short_get_region<int, short_logical_value>);
+
+    short_raws_class = R_make_altraw_class("short_raws", "shivectors", dll);
+    R_set_altrep_Length_method(short_raws_class, short_regions_length);
+    R_set_altraw_Elt_method(short_raws_class, short_raws_elt);
+    R_set_altraw_Get_region_method(short_raws_class, short_get_region<Rbyte, short_raw_value>);
+
     register_routines(dll,
         dot_call<"total", &total>, dot_call<"scaled", &scaled>,
         dot_call<"positives", &positives>, dot_call<"integer_total", &integer_total>,
@@ -162,5 +227,12 @@ extern "C" attribute_visible void R_init_shivectors(DllInfo* dll)
         dot_call<"as_integer", &as_integer>, dot_call<"as_numeric", &as_numeric>,
         dot_call<"na_values_match", &na_values_match>,
         dot_call<"short_regions", &short_regions>,
+        dot_call<"short_logicals", &short_logicals>, dot_call<"short_raws", &short_raws>,
+        dot_call<"copy_logicals", &copy_logicals>, dot_call<"copy_raws", &copy_raws>,
+        dot_call<"logical_element", &logical_element>,
+        dot_call<"checked_logical_element", &checked_logical_element>,
+        dot_call<"raw_element", &raw_element>, dot_call<"raw_total", &raw_total>,
+        dot_call<"logicals_have_span", &logicals_have_span>,
+        dot_call<"raws_have_span", &raws_have_span>,
         dot_call<"caught_conversion_error", &caught_conversion_error>);
 }
