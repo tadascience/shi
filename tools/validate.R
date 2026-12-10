@@ -107,13 +107,16 @@ if (generator) {
   descriptors <- grep("dot_call<", cpp, fixed = TRUE, value = TRUE)
   source_comments <- grep("^// src/", cpp)
   stopifnot(
-    identical(cpp[source_comments], c("// src/first.cpp", "// src/second.cpp")),
+    identical(cpp[source_comments], c("// src/first.cpp", "// src/second.cpp", "// src/typed.cpp")),
     identical(
       cpp[source_comments[2L] + 1L],
-      "tada::shi::sexp second(SEXPREC*, tada::shi::sexp) noexcept;"
+      "tada::shi::sexp second(SEXP, tada::shi::sexp) noexcept;"
     ),
-    '        tada::shi::dot_external<"sum_integers", &::api::sum_integers>);' %in% cpp,
-    length(descriptors) == 3L,
+    "std::int32_t twice(std::int32_t);" %in% cpp,
+    "tada::shi::integer integer_sum(tada::shi::vector_view<tada::shi::integer>);" %in% cpp,
+    sum(grepl('tada::shi::dot_external<"sum_integers", &::api::sum_integers>', cpp,
+              fixed = TRUE)) == 1L,
+    length(descriptors) == 7L,
     all(startsWith(descriptors, "        tada::shi::dot_call<"))
   )
   run(r, c("CMD", "INSTALL", consumer))
