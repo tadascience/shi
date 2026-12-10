@@ -127,6 +127,75 @@ for (n in c(1L, 8L, 65L, 130L)) {
   )
 }
 
+# logicals_view and raws_view over ordinary vectors: every access path, on
+# lengths around the 64-element region buffer, and empty vectors.
+for (n in c(0L, 1L, 63L, 64L, 65L, 200L)) {
+  i <- seq_len(n) - 1L
+  lgl <- c(TRUE, NA, FALSE, FALSE)[i %% 4L + 1L]
+  raw <- as.raw((i * 37L) %% 256L)
+  stopifnot(
+    contiguous(lgl), logicals_have_span(lgl),
+    contiguous(raw), raws_have_span(raw),
+    identical(copy_logicals(lgl), lgl),
+    identical(negated(lgl), !lgl),
+    identical(reversed_logicals(lgl), rev(lgl)),
+    identical(any_true(lgl), n > 0L),
+    identical(logical_counts(lgl),
+              c(sum(lgl, na.rm = TRUE), sum(!lgl, na.rm = TRUE), sum(is.na(lgl)))),
+    identical(logical_span_true(lgl), sum(lgl, na.rm = TRUE)),
+    identical(copy_raws(raw), raw),
+    identical(reversed_raws(raw), rev(raw)),
+    identical(masked_raws(raw, 0x0FL), raw & as.raw(0x0F)),
+    identical(raw_total(raw), sum(as.integer(raw))),
+    identical(raw_span_total(raw), sum(as.integer(raw)))
+  )
+  if (n > 0L) {
+    stopifnot(
+      identical(logical_element(lgl, n - 1L), lgl[[n]]),
+      identical(logical_nth(lgl, n - 1L), lgl[[n]]),
+      identical(checked_logical_element(lgl, 0L), lgl[[1L]]),
+      identical(raw_element(raw, n - 1L), as.integer(raw[[n]])),
+      identical(checked_raw_element(raw, 0L), as.integer(raw[[1L]]))
+    )
+  }
+  stopifnot(
+    fails_with(checked_logical_element(lgl, n), "out of range"),
+    fails_with(checked_logical_element(lgl, -1L), "out of range"),
+    fails_with(checked_raw_element(raw, n), "out of range"),
+    fails_with(checked_raw_element(raw, -1L), "out of range")
+  )
+}
+
+# Every byte value round-trips, and NA logicals stay NA.
+stopifnot(
+  identical(copy_raws(as.raw(0:255)), as.raw(0:255)),
+  identical(negated(NA), NA),
+  identical(any_true(c(NA, NA)), NA),
+  identical(any_true(c(FALSE, FALSE)), FALSE),
+  identical(logical_counts(logical()), c(0L, 0L, 0L))
+)
+
+# The views check the type, with no coercion.
+stopifnot(
+  fails_with(copy_logicals(1L), "expected a logical vector, got integer"),
+  fails_with(copy_logicals(0), "expected a logical vector, got double"),
+  fails_with(copy_logicals(NULL), "expected a logical vector, got NULL"),
+  fails_with(copy_raws(1L), "expected a raw vector, got integer"),
+  fails_with(copy_raws("a"), "expected a raw vector, got character")
+)
+
+# Garbage collection while results are filled from the views.
+gctorture(TRUE)
+tryCatch(
+  stopifnot(
+    identical(copy_logicals(c(TRUE, NA, FALSE)), c(TRUE, NA, FALSE)),
+    identical(negated(c(TRUE, NA)), c(FALSE, NA)),
+    identical(masked_raws(as.raw(c(0xFF, 0x12)), 0xF0L), as.raw(c(0xF0, 0x10))),
+    identical(reversed_raws(as.raw(1:3)), as.raw(3:1))
+  ),
+  finally = gctorture(FALSE)
+)
+
 # ALTREP logical and raw vectors without a data pointer, with short region
 # reads. They cannot be materialized, so these also check that no access
 # path does. Expected values are built independently.
