@@ -2,16 +2,17 @@
 name = "shi"
 description = "C++20 library for interoperability between R and C++"
 channels = ["conda-forge"]
-platforms = ["osx-arm64", "osx-64", "linux-64", "win-64"]
+# Not win-64 yet: conda-forge's R there fails to pass C++20 flags to make
+# (`No rule to make target '$(CXX20STD)''`). Windows is validated with
+# Rtools in CI.
+platforms = ["osx-arm64", "osx-64", "linux-64"]
 
 [dependencies]
 r-base = "4.5.*"
 r-testthat = "*"
 cmake = "*"
 ninja = "*"
-
 # Packages compile with the compilers R was built with.
-[target.unix.dependencies]
 cxx-compiler = "*"
 make = "*"
 
