@@ -1,0 +1,11 @@
+Package: shivectors
+Title: Integration Test for shi Vector Views and Conversions
+Version: 0.0.0.9000
+Authors@R: person("shi", "Contributors", email = "romain@tada.science",
+    role = c("aut", "cre"))
+Description: Exercises shi's vector views, ALTREP traversal and argument and
+    result conversions of registered routines.
+License: MIT + file LICENSE
+Encoding: UTF-8
+LinkingTo: tada.shi
+SystemRequirements: C++20

@@ -1,0 +1,112 @@
+#include <algorithm>
+#include <numeric>
+#include <ranges>
+
+#include <tada/shi/all>
+#include <R_ext/Visibility.h>
+
+namespace
+{
+
+using namespace tada::shi;
+
+double total(doubles_view x) { return std::accumulate(x.begin(), x.end(), 0.0); }
+
+auto scaled(doubles_view x, double k)
+{
+    return x | std::views::transform([k](double value) { return value * k; });
+}
+
+int positives(integers_view x)
+{
+    return static_cast<int>(std::ranges::count_if(x, [](int value) { return value > 0; }));
+}
+
+double integer_total(integers_view x) { return std::accumulate(x.begin(), x.end(), 0.0); }
+
+// Not sized: the result conversion counts, then copies.
+auto evens(integers_view x)
+{
+    return x | std::views::filter([](int value) { return value % 2 == 0; });
+}
+
+integers_view copy_integers(integers_view x) { return x; }
+
+auto reversed(integers_view x) { return x | std::views::reverse; }
+
+int nth(integers_view x, int i) { return x.begin()[i]; }
+
+int element(integers_view x, int i) { return x[i]; }
+
+double checked_element(doubles_view x, int i) { return x.at(i); }
+
+auto negated(logicals_view x)
+{
+    return x | std::views::transform([](logical value) { return !value; });
+}
+
+logical any_true(logicals_view x)
+{
+    return std::accumulate(x.begin(), x.end(), logical(false),
+                           [](logical a, logical b) { return a | b; });
+}
+
+auto reversed_raws(raws_view x) { return x | std::views::reverse; }
+
+// NA-aware arithmetic: NA propagates, overflow gives NA.
+auto plus_one(vector_view<integer> x)
+{
+    return x | std::views::transform([](integer value) { return value + 1; });
+}
+
+auto halved(vector_view<numeric> x)
+{
+    return x | std::views::transform([](numeric value) { return value / 2.0; });
+}
+
+auto na_kinds(vector_view<numeric> x)
+{
+    return x | std::views::transform([](numeric value) {
+               return value.is_na() ? 1 : value.is_nan() ? 2 : 0;
+           });
+}
+
+integer as_integer(integer x) { return x; }
+numeric as_numeric(numeric x) { return x; }
+
+bool na_values_match(SEXP)
+{
+    return na_integer.to_r() == NA_INTEGER && R_IsNA(na_numeric.to_r()) &&
+           numeric(NA_REAL).is_na() && !numeric(R_NaN).is_na() && numeric(R_NaN).is_nan();
+}
+
+bool contiguous(SEXP x) { return DATAPTR_OR_NULL(x) != nullptr; }
+
+bool has_span(doubles_view x) { return x.span().has_value(); }
+
+double as_double(double x) { return x; }
+int as_int(int x) { return x; }
+bool as_bool(bool x) { return x; }
+logical as_logical(logical x) { return x; }
+
+bool na_logical_matches(SEXP) { return na_logical.to_r() == NA_LOGICAL; }
+
+} // namespace
+
+extern "C" attribute_visible void R_init_shivectors(DllInfo* dll)
+{
+    register_routines(dll,
+        call<"total", &total>, call<"scaled", &scaled>,
+        call<"positives", &positives>, call<"integer_total", &integer_total>,
+        call<"evens", &evens>, call<"copy_integers", &copy_integers>,
+        call<"reversed", &reversed>, call<"nth", &nth>, call<"element", &element>,
+        call<"checked_element", &checked_element>, call<"negated", &negated>,
+        call<"any_true", &any_true>, call<"reversed_raws", &reversed_raws>,
+        call<"contiguous", &contiguous>, call<"has_span", &has_span>,
+        call<"as_double", &as_double>, call<"as_int", &as_int>,
+        call<"as_bool", &as_bool>, call<"as_logical", &as_logical>,
+        call<"na_logical_matches", &na_logical_matches>,
+        call<"plus_one", &plus_one>, call<"halved", &halved>, call<"na_kinds", &na_kinds>,
+        call<"as_integer", &as_integer>, call<"as_numeric", &as_numeric>,
+        call<"na_values_match", &na_values_match>);
+}
