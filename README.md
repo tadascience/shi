@@ -55,7 +55,8 @@ tada::shi::sexp identity(tada::shi::sexp x) { return x; }
 
 extern "C" attribute_visible void R_init_example(DllInfo* dll)
 {
-    tada::shi::register_routines(dll, tada::shi::call<"identity", &identity>);
+    tada::shi::register_routines(dll,
+        tada::shi::dot_call<"identity", &identity>);
 }
 ```
 
@@ -65,6 +66,14 @@ By default, registration disables dynamic lookup and requires symbol
 objects. Pass `tada::shi::registration_options` first to change either,
 for example `{.force_symbols = false}` to allow `.Call("identity", ...)`
 when registering on `R_getEmbeddingDllInfo()`.
+
+Use `tada::shi::dot_external<"name", &function>` in the same
+`register_routines()` call to register a variadic `.External()` routine.
+The C++ function takes one `tada::shi::external_args` by value and follows
+the same result rules as `.Call()`. The argument view borrows the actual
+arguments in order for the duration of the call. Dereferencing an iterator
+yields a `sexp` value, and `tag()` gives the argument's name as an R symbol
+or `R_NilValue` for an unnamed argument.
 The trampoline translates C++ exceptions into R errors after C++
 exception handling completes. The resulting condition is a plain
 `simpleError`: this is provisional and may become a classed condition
@@ -143,3 +152,47 @@ and runs the downstream R integration tests. It uses the tada.shi branch
 with the same name as the current shi branch when one exists, for joint
 work, and `main` otherwise. Set `TADA_SHI_SOURCE` to a local tada.shi
 checkout, or `TADA_SHI_REF` to one of its branches, to override.
+
+## Generate registration from an R package build
+
+The experimental `shi generate-r-bindings` command requires Python 3.9 or later
+and R configured to use Clang as its C++20 compiler. Install the command
+with CMake:
+
+```sh
+cmake -S . -B build -DSHI_INSTALL_TOOLS=ON
+cmake --install build --prefix "$HOME/.local"
+```
+
+With the installation's `bin` on your `PATH`, run `shi generate-r-bindings` from
+the root of the R package. You can also pass a package directory.
+The package should use `LinkingTo: tada.shi`, `CXX_STD = CXX20` in
+`src/Makevars`, and `useDynLib(<package>, .registration = TRUE,
+.fixes = "C_")` in `NAMESPACE`.
+
+The command builds a temporary copy with `R CMD INSTALL` and captures
+Clang's compile commands. It reads the AST for function definitions
+directly in the global `api` namespace, using the active preprocessor
+configuration and the parameter names from each definition. The
+prototype targets regular C++ functions with signatures expressible
+using types in the public shi and R headers.
+
+A function with a single `tada::shi::external_args` parameter is registered
+with `dot_external`. Its R wrapper is `function(...) .External(C_name, ...)`.
+
+The first build disregards existing generated C++ and R files. The
+command then builds and loads the package with fresh files before
+writing `src/shi-routines.cpp` and `R/shi-routines.R` back to the
+project. Commit those files so ordinary package builds can use them
+directly.
+
+A maintainer environment that puts `shi` on its path can expose it as
+`pixi run bindings` by adding the following task to its pixi manifest:
+
+```toml
+[tasks]
+bindings = "shi generate-r-bindings"
+```
+
+Run `Rscript --vanilla tools/validate.R --generator` with a Clang
+toolchain to include the installed command in shi's downstream checks.

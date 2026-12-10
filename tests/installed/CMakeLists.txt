@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 project(shi_installed_headers LANGUAGES CXX)
 
 find_package(shi CONFIG REQUIRED)
-foreach(header IN ITEMS sexp logical integer numeric vector conversion registration all)
+foreach(header IN ITEMS sexp logical integer numeric vector conversion external_args registration all)
     file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/${header}.cpp"
         CONTENT "#include <tada/shi/${header}>\n")
     add_library("${header}_header" OBJECT

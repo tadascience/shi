@@ -24,9 +24,11 @@ void fail_with_length(SEXP length)
 
 extern "C" attribute_visible void R_init_shiconsumer(DllInfo* dll)
 {
-    using tada::shi::call;
-    tada::shi::register_routines(dll, call<"identity_sexp", &identity_sexp>,
-                                call<"first", &first>, call<"nothing", &nothing>,
-                                call<"fail", &fail>,
-                                call<"fail_with_length", &fail_with_length>);
+    using tada::shi::dot_call;
+    tada::shi::register_routines(dll,
+        dot_call<"identity_sexp", &identity_sexp>,
+        dot_call<"first", &first>,
+        dot_call<"nothing", &nothing>,
+        dot_call<"fail", &fail>,
+        dot_call<"fail_with_length", &fail_with_length>);
 }

@@ -1,0 +1,3 @@
+CXX_STD = CXX20
+PKG_CPPFLAGS = -DSHI_TEST_EXPORT=1
+OBJECTS = first.o second.o typed.o shi-routines.o

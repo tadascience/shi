@@ -40,5 +40,7 @@ jobs:
           pixi-version: v0.86.0
           cache: true
           locked: true
+      # The generator needs Clang as R's C++ compiler: conda-forge's R uses it
+      # on macOS, and GCC on Linux.
       - name: Check standalone and R package installations
-        run: pixi run validate
+        run: pixi run validate ${{ runner.os == 'macOS' && '--generator' || '' }}

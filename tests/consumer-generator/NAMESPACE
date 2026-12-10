@@ -1,0 +1,1 @@
+useDynLib(shigenerator, .registration = TRUE, .fixes = "C_")
