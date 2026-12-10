@@ -5,6 +5,7 @@ stopifnot(
   identical(names(formals(api$identity)), "value"),
   identical(api$identity(value), value),
   identical(api$configured(value), value),
+  identical(with(api, { sum_integers(40L, 2L) }), 42),
   identical(api$second(NULL, value), value),
   identical(names(formals(api$sum_integers)), "..."),
   identical(api$sum_integers(), 0),

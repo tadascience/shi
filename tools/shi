@@ -159,7 +159,7 @@ def package_name(path):
 def write_outputs(package, name, routines):
     cpp = [f"// {MARKER}", "#include <tada/shi/all>", "#include <R_ext/Visibility.h>",
            "", "namespace api {"]
-    r = [f"# {MARKER}", "", "api <- new.env(parent = emptyenv())"]
+    r = [f"# {MARKER}", "", "api <- new.env(parent = baseenv())"]
     calls = []
     declarations_by_source = {}
     for routine, (source, declaration, parameters, external) in sorted(routines.items()):
