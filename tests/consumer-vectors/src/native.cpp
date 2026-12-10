@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <numeric>
 #include <ranges>
@@ -169,6 +170,41 @@ int raw_total(raws_view x)
                            [](int a, std::byte b) { return a + std::to_integer<int>(b); });
 }
 
+// TRUE, FALSE and NA counts, returned as an integer vector.
+std::array<int, 3> logical_counts(logicals_view x)
+{
+    std::array<int, 3> counts{};
+    for (logical value : x)
+        ++counts[value.is_true() ? 0 : value.is_false() ? 1 : 2];
+    return counts;
+}
+
+auto reversed_logicals(logicals_view x) { return x | std::views::reverse; }
+
+logical logical_nth(logicals_view x, int i) { return x.begin()[i]; }
+
+int checked_raw_element(raws_view x, int i) { return std::to_integer<int>(x.at(i)); }
+
+// Clears the bits of each byte outside mask.
+auto masked_raws(raws_view x, int mask)
+{
+    const auto m = static_cast<std::byte>(mask);
+    return x | std::views::transform([m](std::byte value) { return value & m; });
+}
+
+// Totals over contiguous storage, or -1 without it.
+int logical_span_true(logicals_view x)
+{
+    auto span = x.span();
+    return span ? static_cast<int>(std::ranges::count(*span, TRUE)) : -1;
+}
+
+int raw_span_total(raws_view x)
+{
+    auto span = x.span();
+    return span ? std::accumulate(span->begin(), span->end(), 0) : -1;
+}
+
 bool logicals_have_span(logicals_view x) { return x.span().has_value(); }
 bool raws_have_span(raws_view x) { return x.span().has_value(); }
 
@@ -234,5 +270,12 @@ extern "C" attribute_visible void R_init_shivectors(DllInfo* dll)
         dot_call<"raw_element", &raw_element>, dot_call<"raw_total", &raw_total>,
         dot_call<"logicals_have_span", &logicals_have_span>,
         dot_call<"raws_have_span", &raws_have_span>,
+        dot_call<"logical_counts", &logical_counts>,
+        dot_call<"reversed_logicals", &reversed_logicals>,
+        dot_call<"logical_nth", &logical_nth>,
+        dot_call<"checked_raw_element", &checked_raw_element>,
+        dot_call<"masked_raws", &masked_raws>,
+        dot_call<"logical_span_true", &logical_span_true>,
+        dot_call<"raw_span_total", &raw_span_total>,
         dot_call<"caught_conversion_error", &caught_conversion_error>);
 }
