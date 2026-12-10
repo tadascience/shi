@@ -176,7 +176,14 @@ directly in the global `api` namespace, using the active preprocessor
 configuration and the parameter names from each definition. To register
 another global namespace, name it in `DESCRIPTION`, for example
 `Config/tada.shi/namespace: exports`. The R functions then live in an
-environment of the same name: `exports::f` in C++ is `exports$f()` in R. The
+environment of the same name: `exports::f` in C++ is `exports$f()` in R.
+
+The environment and its bindings are locked, so its R functions cannot
+be replaced. Installation does not keep the locks of bindings, so the
+generated `R_init_<package>()` locks them again on every load with
+`tada::shi::lock_r_functions("<package>", "api")`. Hand-written
+registration can call it too, for an environment of R functions defined
+in the package's R code. The
 prototype targets regular C++ functions with signatures expressible
 using types in the public shi and R headers.
 

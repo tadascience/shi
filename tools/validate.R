@@ -131,6 +131,8 @@ if (generator) {
     "exports <- new.env(parent = emptyenv())" %in%
       readLines(file.path(consumer, "R", "shi-routines.R")),
     '        tada::shi::dot_call<"twice", &::exports::twice>);' %in%
+      readLines(file.path(consumer, "src", "shi-routines.cpp")),
+    '    tada::shi::lock_r_functions("shiexports", "exports");' %in%
       readLines(file.path(consumer, "src", "shi-routines.cpp"))
   )
   run(r, c("CMD", "INSTALL", consumer))

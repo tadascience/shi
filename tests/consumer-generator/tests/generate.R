@@ -32,3 +32,10 @@ stopifnot(
   identical(sum_twice(40L, 2L), 84),
   identical(search(), path)
 )
+
+# The bindings stay locked after installation: R_init locks them on load.
+stopifnot(
+  bindingIsLocked("identity", api),
+  inherits(try(assign("identity", NULL, envir = api), silent = TRUE), "try-error"),
+  identical(api$identity(value), value)
+)
