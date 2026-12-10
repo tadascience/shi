@@ -76,7 +76,13 @@ could skip C++ destruction.
 
 CMake installs the headers and the `tada::shi` interface target.
 Standalone consumers supply the R include directory and link to R as
-needed. The `tada.shi` package uses the same headers via `LinkingTo`.
-Run `tools/stage-r-package.sh <new-directory>` to assemble its source
-tree, or `Rscript --vanilla tools/validate.R` to validate both
-installations and run the downstream R integration tests.
+needed. The [tada.shi](https://github.com/tadascience/tada.shi) package
+distributes the same headers to R packages via `LinkingTo`; it syncs
+them from a recorded shi commit.
+
+`Rscript --vanilla tools/validate.R` checks the CMake installation,
+checks out tada.shi with the current headers, runs `R CMD check` on it
+and runs the downstream R integration tests. It uses the tada.shi branch
+with the same name as the current shi branch when one exists, for joint
+work, and `main` otherwise. Set `TADA_SHI_SOURCE` to a local tada.shi
+checkout, or `TADA_SHI_REF` to one of its branches, to override.
