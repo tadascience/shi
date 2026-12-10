@@ -128,10 +128,6 @@ consteval bool valid_call_names()
 template <detail::fixed_string Name, auto Function>
 inline constexpr detail::call_descriptor<Name, Function> dot_call{};
 
-// Keep previously generated registrations working during the rename.
-template <detail::fixed_string Name, auto Function>
-inline constexpr auto call = dot_call<Name, Function>;
-
 // How R resolves the DLL's native routines after registration. The defaults
 // suit packages using useDynLib(.registration = TRUE): only registered
 // routines, reached through native symbol objects. Applications registering
