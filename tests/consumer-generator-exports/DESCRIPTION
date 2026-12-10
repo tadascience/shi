@@ -1,0 +1,11 @@
+Package: shiexports
+Title: Generated Registration of Another Namespace
+Version: 0.0.0.9000
+Authors@R: person("shi", "Contributors", email = "romain@tada.science",
+    role = c("aut", "cre"))
+Description: Exercises the generator with a namespace named in DESCRIPTION.
+License: MIT + file LICENSE
+Encoding: UTF-8
+LinkingTo: tada.shi
+SystemRequirements: C++20
+Config/tada.shi/namespace: exports

@@ -59,11 +59,14 @@ def ast_nodes(entry, name):
         output = output.lstrip()[end:]
 
 
-def definitions(entry):
+def definitions(entry, target):
     source = (Path(entry["directory"]) / entry["file"]).resolve()
-    for namespace in ast_nodes(entry, "api"):
+    # Itanium mangling of a name in the global namespace target, with the
+    # leading underscore Mach-O adds.
+    prefix = f"_ZN{len(target)}{target}"
+    for namespace in ast_nodes(entry, target):
         location = namespace.get("loc", {}).get("file")
-        if (namespace.get("kind") != "NamespaceDecl" or namespace.get("name") != "api"
+        if (namespace.get("kind") != "NamespaceDecl" or namespace.get("name") != target
                 or not location or (Path(entry["directory"]) / location).resolve() != source):
             continue
         for node in namespace.get("inner", []):
@@ -73,16 +76,15 @@ def definitions(entry):
             if not any(child["kind"] in {"CompoundStmt", "CXXTryStmt"} for child in children):
                 continue
             name = node["name"]
-            # Mach-O adds an underscore to the Itanium C++ symbol spelling.
-            if not node.get("mangledName", "").startswith(("_ZN3api", "__ZN3api")):
+            if not node.get("mangledName", "").startswith((prefix, "_" + prefix)):
                 continue
             if (not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", name)
                     or node.get("storageClass") == "static" or node.get("inline")
                     or node.get("constexpr") or node.get("immediate") or node.get("variadic")):
-                raise ValueError(f"{source.name}: api::{name} cannot be registered")
+                raise ValueError(f"{source.name}: {target}::{name} cannot be registered")
             parameters = [child.get("name") for child in children if child["kind"] == "ParmVarDecl"]
             if any(not parameter or parameter in {name, f"C_{name}"} for parameter in parameters):
-                raise ValueError(f"{source.name}: api::{name} needs named, non-shadowing parameters")
+                raise ValueError(f"{source.name}: {target}::{name} needs named, non-shadowing parameters")
             yield node, parameters
 
 
@@ -126,13 +128,13 @@ def cpp_type(node):
     raise ValueError(f"unsupported C++ type in signature: {node['type']['qualType']}")
 
 
-def function_declarations(entry, routines):
+def function_declarations(entry, routines, target):
     if not routines:
         return {}
     source = Path(entry["directory"]) / entry["file"]
     original = source.read_bytes()
     probes = {f"shi_generator_signature_{i}": name for i, name in enumerate(routines)}
-    extra = "".join(f"\nusing {probe} = decltype(&::api::{name});\n"
+    extra = "".join(f"\nusing {probe} = decltype(&::{target}::{name});\n"
                     for probe, name in probes.items())
     try:
         source.write_bytes(original + extra.encode())
@@ -147,11 +149,11 @@ def function_declarations(entry, routines):
             try:
                 result[name] = function_declaration(name, signature)
             except ValueError as error:
-                raise ValueError(f"{source.name}: api::{name}: {error}") from None
+                raise ValueError(f"{source.name}: {target}::{name}: {error}") from None
     finally:
         source.write_bytes(original)
     if result.keys() != routines.keys():
-        raise ValueError(f"Clang did not resolve every api signature in {source.name}")
+        raise ValueError(f"Clang did not resolve every {target} signature in {source.name}")
     return result
 
 
@@ -182,24 +184,41 @@ def package_name(path):
     return match[1]
 
 
-def write_outputs(package, name, routines):
+def target_namespace(path):
+    """The C++ namespace to register, from Config/tada.shi/namespace, api by default.
+
+    It is also the name of the R environment holding the functions, so it
+    must be a syntactic R name as well as a C++ identifier.
+    """
+    match = re.search(r"^Config/tada\.shi/namespace:[ \t]*(\S*)[ \t]*$",
+                      (path / "DESCRIPTION").read_text(encoding="utf-8"), flags=re.M)
+    if not match:
+        return "api"
+    target = match[1]
+    if not re.fullmatch(r"[A-Za-z][A-Za-z_0-9]*", target) or target in R_RESERVED:
+        raise ValueError(f"Config/tada.shi/namespace must name a C++ namespace that is also "
+                         f"a syntactic R name, not '{target}'")
+    return target
+
+
+def write_outputs(package, name, routines, target):
     cpp = [f"// {MARKER}", "#include <cstddef>", "#include <cstdint>",
            "#include <tada/shi/all>", "#include <R_ext/Visibility.h>",
-           "", "namespace api {"]
-    r = [f"# {MARKER}", "", "api <- new.env(parent = emptyenv())"]
+           "", f"namespace {target} {{"]
+    r = [f"# {MARKER}", "", f"{target} <- new.env(parent = emptyenv())"]
     calls = []
     declarations_by_source = {}
     for routine, (source, declaration, parameters, external) in sorted(routines.items()):
         declarations_by_source.setdefault(source, []).append(declaration)
         descriptor = "dot_external" if external else "dot_call"
-        calls.append(f'tada::shi::{descriptor}<"{routine}", &::api::{routine}>')
-        target = f"api${r_name(routine)}"
+        calls.append(f'tada::shi::{descriptor}<"{routine}", &::{target}::{routine}>')
+        wrapper = f"{target}${r_name(routine)}"
         if external:
-            r.append(f"{target} <- function(...) .External(C_{routine}, ...)")
+            r.append(f"{wrapper} <- function(...) .External(C_{routine}, ...)")
             continue
         args = ", ".join(map(r_name, parameters))
         passed = f", {args}" if args else ""
-        r.append(f"{target} <- function({args}) .Call(C_{routine}{passed})")
+        r.append(f"{wrapper} <- function({args}) .Call(C_{routine}{passed})")
     for source, declarations in sorted(declarations_by_source.items()):
         cpp += ["", f"// {source}", *declarations]
     init = name.replace(".", "_")
@@ -210,7 +229,7 @@ def write_outputs(package, name, routines):
     else:
         cpp.append("    tada::shi::register_routines(dll);")
     cpp.append("}")
-    r.append("lockEnvironment(api, bindings = TRUE)")
+    r.append(f"lockEnvironment({target}, bindings = TRUE)")
     for file, lines in [(CPP, cpp), (R, r)]:
         target = package / file
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -247,6 +266,7 @@ def check_output(path):
 
 def generate(root):
     name = package_name(root)
+    target = target_namespace(root)
     for output in (CPP, R):
         check_output(root / output)
 
@@ -276,22 +296,22 @@ def generate(root):
             if Path(entry["file"]).name == CPP.name:
                 continue
             definitions_in_file = {}
-            for node, parameters in definitions(entry):
+            for node, parameters in definitions(entry, target):
                 routine = node["name"]
                 symbol = node["mangledName"]
                 if routine in mangled and mangled[routine] != symbol:
-                    raise ValueError(f"api::{routine} is overloaded")
+                    raise ValueError(f"{target}::{routine} is overloaded")
                 mangled[routine] = symbol
                 definitions_in_file[routine] = parameters
             if not definitions_in_file:
                 continue
             source = (Path(entry["directory"]) / entry["file"]).resolve()
             source = source.relative_to(package.resolve()).as_posix()
-            declarations = function_declarations(entry, definitions_in_file)
+            declarations = function_declarations(entry, definitions_in_file, target)
             for routine, (declaration, external) in declarations.items():
                 routines[routine] = (source, declaration, definitions_in_file[routine], external)
 
-        write_outputs(package, name, routines)
+        write_outputs(package, name, routines, target)
         run([*install, "-l", library, package])
         symbols = [f"C_{routine}" for routine in sorted(routines)]
         run(["Rscript", "--vanilla", "-e",
