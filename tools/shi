@@ -228,12 +228,14 @@ def write_outputs(package, name, routines, target):
                 ",\n".join(f"        {call}" for call in calls) + ");"]
     else:
         cpp.append("    tada::shi::register_routines(dll);")
+    # The R file locks the bindings at build time, but installation drops them.
+    cpp.append(f'    tada::shi::lock_r_functions("{name}", "{target}");')
     cpp.append("}")
     r.append(f"lockEnvironment({target}, bindings = TRUE)")
     for file, lines in [(CPP, cpp), (R, r)]:
-        target = package / file
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        path = package / file
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def generation_environment(stage):
