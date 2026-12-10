@@ -152,7 +152,9 @@ auto scaled(doubles_view x, double k)
   containers such as `std::vector` are therefore rejected until explicit
   unwind protection exists (#1).
 
-CMake installs the headers and the `tada::shi` interface target.
+CMake installs the headers and the `tada::shi` interface target, with a
+package version file: `find_package(shi 0.1 CONFIG REQUIRED)` accepts
+any 0.1.x release. The CMake version is the version of tada.shi.
 Standalone consumers supply the R include directory and link to R as
 needed. The [tada.shi](https://github.com/tadascience/tada.shi) package
 distributes the same headers to R packages via `LinkingTo`; it syncs
