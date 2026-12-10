@@ -8,6 +8,12 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request supersedes its running validation. Runs on
+# main all complete.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   installed-headers:
     strategy:
@@ -24,19 +30,17 @@ jobs:
       # R CMD check of tada.shi needs the packages it suggests.
       - name: Install tada.shi's test dependencies
         run: Rscript -e 'install.packages(c("testthat", "withr"))'
+      # The generator needs Clang as R's C++ compiler: CRAN's macOS R uses it.
       - name: Check standalone and R package installations
         shell: bash
-        run: Rscript --vanilla tools/validate.R
+        run: Rscript --vanilla tools/validate.R ${{ runner.os == 'macOS' && '--generator' || '' }}
 
   # The same validation in the locked pixi environment (conda-forge R and
-  # compilers), as contributors run it locally.
+  # compilers), as contributors run it locally. Linux only: hosted macOS
+  # runners are scarce, and installed-headers already covers macOS with the
+  # toolchain CRAN uses. Windows: see the platforms in pixi.toml.
   pixi:
-    strategy:
-      fail-fast: false
-      matrix:
-        # Windows: see the platforms in pixi.toml.
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: prefix-dev/setup-pixi@v0.11.3
@@ -44,7 +48,7 @@ jobs:
           pixi-version: v0.86.0
           cache: true
           locked: true
-      # The generator needs Clang as R's C++ compiler: conda-forge's R uses it
-      # on macOS, and GCC on Linux.
+      # conda-forge's R uses GCC on Linux: the generator check runs in
+      # installed-headers on macOS.
       - name: Check standalone and R package installations
-        run: pixi run validate ${{ runner.os == 'macOS' && '--generator' || '' }}
+        run: pixi run validate
