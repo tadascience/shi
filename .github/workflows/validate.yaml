@@ -20,6 +20,10 @@ jobs:
       - uses: r-lib/actions/setup-r@v2
         with:
           r-version: release
+          use-public-rspm: true
+      # R CMD check of tada.shi runs its testthat tests.
+      - name: Install tada.shi's test dependencies
+        run: Rscript -e 'install.packages("testthat")'
       - name: Check standalone and R package installations
         shell: bash
         run: Rscript --vanilla tools/validate.R
