@@ -16,9 +16,14 @@ run("sh", c("tools/stage-r-package.sh", package))
 
 r <- file.path(R.home("bin"), "R")
 run(r, c("CMD", "INSTALL", package))
-stopifnot(file.copy("tests/consumer", stage, recursive = TRUE))
-run(r, c("CMD", "INSTALL", file.path(stage, "consumer")))
-run(file.path(R.home("bin"), "Rscript"), c("--vanilla", "tests/consumer/tests/native.R"))
+for (consumer in c("consumer", "consumer-options")) {
+  source_dir <- file.path("tests", consumer)
+  stopifnot(file.copy(source_dir, stage, recursive = TRUE))
+  run(r, c("CMD", "INSTALL", file.path(stage, consumer)))
+  for (test in list.files(file.path(source_dir, "tests"), full.names = TRUE)) {
+    run(file.path(R.home("bin"), "Rscript"), c("--vanilla", test))
+  }
+}
 
 build <- file.path(stage, "build")
 prefix <- file.path(stage, "prefix")

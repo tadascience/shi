@@ -61,11 +61,18 @@ extern "C" attribute_visible void R_init_example(DllInfo* dll)
 
 With `useDynLib(example, .registration = TRUE, .fixes = "C_")` in
 `NAMESPACE`, the R wrapper is `function(x) .Call(C_identity, x)`.
-Registration disables dynamic lookup and requires symbol objects.
+By default, registration disables dynamic lookup and requires symbol
+objects. Pass `tada::shi::registration_options` first to change either,
+for example `{.force_symbols = false}` to allow `.Call("identity", ...)`
+when registering on `R_getEmbeddingDllInfo()`.
 The trampoline translates C++ exceptions into R errors after C++
-exception handling completes. It copies `std::exception::what()` into
-a bounded buffer of 1,023 bytes. R non-local exits require an explicit
-execution boundary wherever they could skip C++ destruction.
+exception handling completes. The resulting condition is a plain
+`simpleError`: this is provisional and may become a classed condition
+(#6). It copies `std::exception::what()` into a buffer of 8,192 bytes,
+as cpp11 does, and R truncates the message to
+`getOption("warning.length")` (1,000 bytes by default, 8,170 at most).
+R non-local exits require an explicit execution boundary wherever they
+could skip C++ destruction.
 
 CMake installs the headers and the `tada::shi` interface target.
 Standalone consumers supply the R include directory and link to R as
