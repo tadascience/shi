@@ -13,22 +13,25 @@ namespace
 
 using namespace tada::shi;
 
-double total(doubles_view x) { return std::accumulate(x.begin(), x.end(), 0.0); }
+numeric total(doubles_view x) { return std::accumulate(x.begin(), x.end(), numeric{0.0}); }
 
 auto scaled(doubles_view x, double k)
 {
-    return x | std::views::transform([k](double value) { return value * k; });
+    return x | std::views::transform([k](numeric value) { return value * k; });
 }
 
+// NA is not positive: R's comparison gives NA, which is not TRUE.
 int positives(integers_view x)
 {
-    return static_cast<int>(std::ranges::count_if(x, [](int value) { return value > 0; }));
+    return static_cast<int>(
+        std::ranges::count_if(x, [](integer value) { return (value > 0).is_true(); }));
 }
 
-double integer_total(integers_view x) { return std::accumulate(x.begin(), x.end(), 0.0); }
+// Plain int view: NA is NA_INTEGER, here summed as a number.
+double integer_total(vector_view<int> x) { return std::accumulate(x.begin(), x.end(), 0.0); }
 
 // Not sized: the result conversion counts, then copies.
-auto evens(integers_view x)
+auto evens(vector_view<int> x)
 {
     return x | std::views::filter([](int value) { return value % 2 == 0; });
 }
@@ -37,11 +40,11 @@ integers_view copy_integers(integers_view x) { return x; }
 
 auto reversed(integers_view x) { return x | std::views::reverse; }
 
-int nth(integers_view x, int i) { return x.begin()[i]; }
+integer nth(integers_view x, int i) { return x.begin()[i]; }
 
-int element(integers_view x, int i) { return x[i]; }
+integer element(integers_view x, int i) { return x[i]; }
 
-double checked_element(doubles_view x, int i) { return x.at(i); }
+numeric checked_element(doubles_view x, int i) { return x.at(i); }
 
 auto negated(logicals_view x)
 {
@@ -117,7 +120,7 @@ SEXP short_regions(int n)
 
 // A range that throws during result conversion, caught in C++: the
 // conversion must leave R's protection stack balanced.
-int caught_conversion_error(integers_view x)
+int caught_conversion_error(vector_view<int> x)
 {
     auto throwing = x | std::views::transform([](int value) {
                         if (value == 2)

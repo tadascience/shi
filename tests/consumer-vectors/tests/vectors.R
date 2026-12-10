@@ -25,6 +25,15 @@ stopifnot(
   fails_with(checked_element(x, 3L), "out of range")
 )
 
+# The short view names are NA-aware.
+stopifnot(
+  identical(total(c(1, NA, 2)), NA_real_),
+  identical(scaled(c(1, NA, NaN), 2), c(2, NA, NaN)),
+  identical(positives(c(NA, -1L, 3L)), 1L),
+  identical(element(c(5L, NA, 7L), 1L), NA_integer_),
+  identical(checked_element(c(1, NA), 1L), NA_real_)
+)
+
 # Logical values and three-valued logic.
 stopifnot(
   na_logical_matches(NULL),

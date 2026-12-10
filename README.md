@@ -91,17 +91,32 @@ range adaptors apply directly.
 
 | View | Element | NA |
 | --- | --- | --- |
-| `doubles_view` | `double` | `NA_REAL`, inside the value range |
-| `integers_view` | `int` | `NA_INTEGER`, inside the value range |
-| `vector_view<numeric>` | `numeric` | `is_na()`, distinct from `is_nan()` |
-| `vector_view<integer>` | `integer` | `is_na()` |
+| `doubles_view` | `numeric` | `is_na()`, distinct from `is_nan()` |
+| `integers_view` | `integer` | `is_na()` |
 | `logicals_view` | `logical` | `is_na()` |
 | `raws_view` | `std::byte` | none |
+| `vector_view<double>` | `double` | `NA_REAL`, inside the value range |
+| `vector_view<int>` | `int` | `NA_INTEGER`, inside the value range |
 
-`logical`, `integer` and `numeric` follow R's NA semantics: three-valued
-logic for `logical`, NA propagation (and NA on integer overflow) for
-arithmetic. They have no ordering operators, because R's comparisons with
-NA give NA, and `==` compares identity.
+The short names view R values, with NA as a state of each element.
+`vector_view<double>` and `vector_view<int>` view plain values instead,
+for code that handles NA itself.
+
+`logical`, `integer` and `numeric` follow R's NA semantics:
+
+- Three-valued logic for `logical`. NA propagates through arithmetic, and
+  integer overflow gives NA.
+- Comparisons (`<`, `<=`, `>`, `>=`, `==`, `!=`) return a `logical`, NA
+  when either side is NA (or NaN, for `numeric`). A `logical` does not
+  convert to `bool`, so code that branches on a comparison decides what NA
+  means, for example with `(x > 0).is_true()`. For the same reason, the
+  types do not model `std::totally_ordered`.
+- `identical(x, y)` tests identity, as R's `identical()`: NA is identical
+  to NA, but not to NaN.
+- `is_na()` tests for NA, and `value_or()` substitutes a value for it.
+  `static_cast<int>` and `static_cast<double>` give the value R stores,
+  with NA as `NA_INTEGER` or `NA_REAL`. There is no division of `integer`
+  values: convert to `double` or `numeric` first, as R's `/` does.
 
 Views never materialize ALTREP vectors. They use R's data pointer when it
 exists, and otherwise read the vector region by region
@@ -116,11 +131,11 @@ scalars or ranges, including lazy ones:
 ```cpp
 using namespace tada::shi;
 
-double total(doubles_view x) { return std::accumulate(x.begin(), x.end(), 0.0); }
+numeric total(doubles_view x) { return std::accumulate(x.begin(), x.end(), numeric{0.0}); }
 
 auto scaled(doubles_view x, double k)
 {
-    return x | std::views::transform([k](double v) { return v * k; });
+    return x | std::views::transform([k](numeric v) { return v * k; });
 }
 ```
 

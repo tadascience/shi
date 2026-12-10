@@ -8,9 +8,12 @@ using namespace tada::shi;
 namespace api
 {
 
-double total(doubles_view values) { return std::accumulate(values.begin(), values.end(), 0.0); }
+numeric total(doubles_view values)
+{
+    return std::accumulate(values.begin(), values.end(), numeric{0.0});
+}
 
-integer integer_sum(vector_view<integer> values)
+integer integer_sum(integers_view values)
 {
     return std::accumulate(values.begin(), values.end(), integer{0});
 }
