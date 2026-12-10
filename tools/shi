@@ -103,7 +103,7 @@ def cpp_type(node):
     raise ValueError(f"unsupported C++ type in signature: {node['type']['qualType']}")
 
 
-def signatures(entry, routines):
+def function_declarations(entry, routines):
     if not routines:
         return {}
     source = Path(entry["directory"]) / entry["file"]
@@ -121,7 +121,7 @@ def signatures(entry, routines):
             decltype = node["inner"][0]
             pointer = decltype["inner"][-1]
             signature = pointer["inner"][0]
-            result[name] = function_type(signature)
+            result[name] = function_declaration(name, signature)
     finally:
         source.write_bytes(original)
     if result.keys() != routines.keys():
@@ -129,14 +129,15 @@ def signatures(entry, routines):
     return result
 
 
-def function_type(signature):
+def function_declaration(name, signature):
     if signature["kind"] != "FunctionProtoType" or signature.get("cc") != "cdecl":
         raise ValueError("unsupported C++ calling convention")
     exception = signature.get("exceptionSpec")
     if exception not in {None, "noexcept"}:
         raise ValueError(f"unsupported exception specification: {exception}")
     result, *parameters = (cpp_type(node) for node in signature["inner"])
-    return f"{result}({', '.join(parameters)})" + (" noexcept" if exception else "")
+    suffix = " noexcept" if exception else ""
+    return f"{result} {name}({', '.join(parameters)}){suffix};"
 
 
 def r_name(name):
@@ -158,9 +159,8 @@ def write_outputs(package, name, routines):
            "", "namespace api {"]
     r = [f"# {MARKER}", "", "api <- new.env(parent = emptyenv())"]
     calls = []
-    for index, (routine, (signature, parameters)) in enumerate(sorted(routines.items())):
-        cpp += [f"using shi_signature_{index} = {signature};",
-                f"extern shi_signature_{index} {routine};"]
+    for routine, (declaration, parameters) in sorted(routines.items()):
+        cpp.append(declaration)
         calls.append(f'tada::shi::dot_call<"{routine}", &::api::{routine}>')
         args = ", ".join(map(r_name, parameters))
         passed = f", {args}" if args else ""
@@ -246,8 +246,8 @@ def generate(root):
                     raise ValueError(f"api::{routine} is overloaded")
                 mangled[routine] = symbol
                 definitions_in_file[routine] = parameters
-            for routine, signature in signatures(entry, definitions_in_file).items():
-                routines[routine] = (signature, definitions_in_file[routine])
+            for routine, declaration in function_declarations(entry, definitions_in_file).items():
+                routines[routine] = (declaration, definitions_in_file[routine])
 
         write_outputs(package, name, routines)
         run([*install, "-l", library, package])

@@ -106,6 +106,7 @@ if (generator) {
   cpp <- readLines(file.path(consumer, "src", "shi-routines.cpp"))
   descriptors <- grep("dot_call<", cpp, fixed = TRUE, value = TRUE)
   stopifnot(
+    "tada::shi::sexp second(SEXPREC*, tada::shi::sexp) noexcept;" %in% cpp,
     length(descriptors) == 3L,
     all(startsWith(descriptors, "        tada::shi::dot_call<"))
   )
