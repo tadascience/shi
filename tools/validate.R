@@ -12,7 +12,23 @@ run <- function(command, args) {
   }
 }
 
-run("sh", c("tools/stage-r-package.sh", package))
+# Check out tada.shi (TADA_SHI_SOURCE names a local checkout, otherwise
+# clone TADA_SHI_REF, default main) and replace its headers with ours.
+source <- Sys.getenv("TADA_SHI_SOURCE")
+if (nzchar(source)) {
+  dir.create(package)
+  stopifnot(all(file.copy(
+    list.files(source, all.files = TRUE, full.names = TRUE, no.. = TRUE),
+    package, recursive = TRUE
+  )))
+} else {
+  run("git", c("clone", "--quiet", "--depth", "1",
+               "--branch", Sys.getenv("TADA_SHI_REF", "main"),
+               "https://github.com/tadascience/tada.shi", package))
+}
+unlink(file.path(package, "inst", "include", "tada"), recursive = TRUE)
+dir.create(file.path(package, "inst", "include"), recursive = TRUE, showWarnings = FALSE)
+stopifnot(file.copy("include/tada", file.path(package, "inst", "include"), recursive = TRUE))
 
 r <- file.path(R.home("bin"), "R")
 run(r, c("CMD", "INSTALL", package))

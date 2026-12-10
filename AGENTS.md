@@ -148,14 +148,16 @@ cpp11, Rcpp and RInside solve parts of the same problem.
 - Consider Pixi for reproducible contributor and CI environments as
   toolchain needs grow. The build remains usable with CMake and an
   independently provisioned toolchain.
-- Follow the [tada.shi package development guide](r-package/CONTRIBUTING.md)
-  for changes to the R distribution.
+- The R distribution lives in
+  [tada.shi](https://github.com/tadascience/tada.shi), which syncs the
+  headers from a recorded shi commit. Follow its contributor guide for
+  package changes. Do not keep package metadata in this repository.
 
 ## Validation
 
 Run `Rscript --vanilla tools/validate.R` to check the CMake installation,
-assemble and check the R package, and exercise an installed downstream
-package. See the README for the public header convention.
+check tada.shi with the current headers, and exercise installed
+downstream packages. See the README for the public header convention.
 
 Expected coverage, described in the issues:
 
