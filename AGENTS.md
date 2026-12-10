@@ -14,8 +14,8 @@ development must not depend on it.
 
 Both native and WebAssembly builds are targets.
 
-The project is at the design stage. There is no code yet: the design
-is recorded in the GitHub issues.
+The public API starts with a borrowed R object handle and native routine
+registration. The GitHub issues record the broader design.
 
 ## Where knowledge lives
 
@@ -141,10 +141,23 @@ cpp11, Rcpp and RInside solve parts of the same problem.
   interaction must be explicit (for example, objects passed between
   them and their preservation stores, see #2).
 
+## Build and packaging
+
+- Use CMake as the primary build system for the standalone C++ library.
+  Keep targets, installation and downstream consumption checks in CMake.
+- Consider Pixi for reproducible contributor and CI environments as
+  toolchain needs grow. The build remains usable with CMake and an
+  independently provisioned toolchain.
+- The R distribution lives in
+  [tada.shi](https://github.com/tadascience/tada.shi), which syncs the
+  headers from a recorded shi commit. Follow its contributor guide for
+  package changes. Do not keep package metadata in this repository.
+
 ## Validation
 
-There is no build yet. As code arrives, this section will name the
-build and test commands.
+Run `Rscript --vanilla tools/validate.R` to check the CMake installation,
+check tada.shi with the current headers, and exercise installed
+downstream packages. See the README for the public header convention.
 
 Expected coverage, described in the issues:
 

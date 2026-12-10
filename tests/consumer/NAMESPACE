@@ -1,0 +1,6 @@
+useDynLib(shiconsumer, .registration = TRUE, .fixes = "C_")
+export(identity_sexp)
+export(first)
+export(nothing)
+export(fail)
+export(fail_with_length)

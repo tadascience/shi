@@ -1,0 +1,10 @@
+Package: shioptions
+Title: Integration Test for shi Registration Options
+Version: 0.0.0.9000
+Authors@R: person("shi", "Contributors", email = "romain@tada.science",
+    role = c("aut", "cre"))
+Description: Exercises non-default native routine registration options.
+License: MIT + file LICENSE
+Encoding: UTF-8
+LinkingTo: tada.shi
+SystemRequirements: C++20
