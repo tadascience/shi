@@ -92,7 +92,7 @@ checkout, or `TADA_SHI_REF` to one of its branches, to override.
 
 ## Generate registration from an R package build
 
-The experimental `shi generate` command requires Python 3.9 or later
+The experimental `shi generate-r-bindings` command requires Python 3.9 or later
 and R configured to use Clang as its C++20 compiler. Install the command
 with CMake:
 
@@ -101,7 +101,7 @@ cmake -S . -B build -DSHI_INSTALL_TOOLS=ON
 cmake --install build --prefix "$HOME/.local"
 ```
 
-With the installation's `bin` on your `PATH`, run `shi generate` from
+With the installation's `bin` on your `PATH`, run `shi generate-r-bindings` from
 the root of the R package. You can also pass a package directory.
 The package should use `LinkingTo: tada.shi`, `CXX_STD = CXX20` in
 `src/Makevars`, and `useDynLib(<package>, .registration = TRUE,
@@ -121,11 +121,11 @@ project. Commit those files so ordinary package builds can use them
 directly.
 
 A maintainer environment that puts `shi` on its path can expose it as
-`pixi run generate` by adding the following task to its pixi manifest:
+`pixi run bindings` by adding the following task to its pixi manifest:
 
 ```toml
 [tasks]
-generate = "shi generate"
+bindings = "shi generate-r-bindings"
 ```
 
 Run `Rscript --vanilla tools/validate.R --generator` with a Clang
