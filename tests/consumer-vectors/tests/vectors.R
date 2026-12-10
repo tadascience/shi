@@ -127,6 +127,31 @@ for (n in c(1L, 8L, 65L, 130L)) {
   )
 }
 
+# ALTREP logical and raw vectors without a data pointer, with short region
+# reads. They cannot be materialized, so these also check that no access
+# path does. Expected values are built independently.
+for (n in c(1L, 8L, 65L, 130L)) {
+  i <- seq_len(n) - 1L
+  lgl <- c(TRUE, FALSE, NA)[i %% 3L + 1L]
+  raw <- as.raw(i %% 256L)
+  l <- short_logicals(n)
+  r <- short_raws(n)
+  stopifnot(
+    !contiguous(l), !logicals_have_span(l),
+    !contiguous(r), !raws_have_span(r),
+    identical(copy_logicals(l), lgl),
+    identical(negated(l), !lgl),
+    identical(any_true(l), TRUE),
+    identical(logical_element(l, n - 1L), lgl[[n]]),
+    identical(checked_logical_element(l, n - 1L), lgl[[n]]),
+    fails_with(checked_logical_element(l, n), "out of range"),
+    identical(copy_raws(r), raw),
+    identical(reversed_raws(r), rev(raw)),
+    identical(raw_element(r, n - 1L), as.integer(raw[[n]])),
+    identical(raw_total(r), sum(as.integer(raw)))
+  )
+}
+
 # A C++ exception during result conversion keeps the protection stack
 # balanced. R reports an imbalance on stderr, not as a condition.
 output <- system2(
