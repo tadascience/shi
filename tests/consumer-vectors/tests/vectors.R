@@ -106,3 +106,26 @@ tryCatch(
   ),
   finally = gctorture(FALSE)
 )
+
+# Region reads may return fewer elements than requested.
+for (n in c(1L, 8L, 65L, 130L)) {
+  s <- short_regions(n)
+  stopifnot(
+    !contiguous(s),
+    identical(integer_total(s), as.double(sum(seq_len(n)))),
+    identical(copy_integers(s), seq_len(n)),
+    identical(reversed(s), rev(seq_len(n)))
+  )
+}
+
+# A C++ exception during result conversion keeps the protection stack
+# balanced. R reports an imbalance on stderr, not as a condition.
+output <- system2(
+  file.path(R.home("bin"), "Rscript"),
+  c("--vanilla", "-e", shQuote("stopifnot(shivectors::caught_conversion_error(1:3) == 1L)")),
+  stdout = TRUE, stderr = TRUE
+)
+stopifnot(
+  is.null(attr(output, "status")),
+  !any(grepl("stack imbalance", output, fixed = TRUE))
+)

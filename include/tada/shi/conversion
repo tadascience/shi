@@ -289,9 +289,24 @@ struct to_r<R>
         SEXP out = PROTECT(Rf_allocVector(element::type, size));
         auto* data = element::data(out);
         // Traversal may call into R (region reads), so out stays protected.
-        R_xlen_t i = 0;
-        for (auto&& value : range)
-            data[i++] = element::store(value);
+        // A C++ exception from the range leaves the protection stack balanced.
+        try
+        {
+            R_xlen_t i = 0;
+            for (auto&& value : range)
+            {
+                if (i == size)
+                    throw std::length_error("range yielded more elements than counted");
+                data[i++] = element::store(value);
+            }
+            if (i != size)
+                throw std::length_error("range yielded fewer elements than counted");
+        }
+        catch (...)
+        {
+            UNPROTECT(1);
+            throw;
+        }
         UNPROTECT(1);
         return out;
     }

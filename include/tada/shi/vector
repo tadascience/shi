@@ -125,7 +125,13 @@ public:
 
     T operator*() const
     {
-        return traits::from_storage(data_ ? data_[index_] : buffer_[index_ - start_]);
+        if (data_)
+            return traits::from_storage(data_[index_]);
+        // A region read may return fewer elements than requested.
+        const R_xlen_t offset = index_ - start_;
+        if (offset >= 0 && offset < count_)
+            return traits::from_storage(buffer_[offset]);
+        return traits::from_storage(traits::elt(x_, index_));
     }
 
     T operator[](difference_type n) const { return *(*this + n); }

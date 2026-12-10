@@ -2,7 +2,10 @@
 #include <numeric>
 #include <ranges>
 
+#include <stdexcept>
+
 #include <tada/shi/all>
+#include <R_ext/Altrep.h>
 #include <R_ext/Visibility.h>
 
 namespace
@@ -91,10 +94,56 @@ logical as_logical(logical x) { return x; }
 
 bool na_logical_matches(SEXP) { return na_logical.to_r() == NA_LOGICAL; }
 
+// An ALTREP integer vector 1..n whose region reads return at most two
+// elements, as R allows, and which has no data pointer.
+R_altrep_class_t short_regions_class;
+
+R_xlen_t short_regions_length(SEXP x) { return INTEGER_ELT(R_altrep_data1(x), 0); }
+
+int short_regions_elt(SEXP, R_xlen_t i) { return static_cast<int>(i + 1); }
+
+R_xlen_t short_regions_get_region(SEXP x, R_xlen_t i, R_xlen_t n, int* buffer)
+{
+    const R_xlen_t count = std::min({n, R_xlen_t{2}, short_regions_length(x) - i});
+    for (R_xlen_t k = 0; k < count; ++k)
+        buffer[k] = static_cast<int>(i + k + 1);
+    return count;
+}
+
+SEXP short_regions(int n)
+{
+    return R_new_altrep(short_regions_class, Rf_ScalarInteger(n), R_NilValue);
+}
+
+// A range that throws during result conversion, caught in C++: the
+// conversion must leave R's protection stack balanced.
+int caught_conversion_error(integers_view x)
+{
+    auto throwing = x | std::views::transform([](int value) {
+                        if (value == 2)
+                            throw std::runtime_error("second element");
+                        return value;
+                    });
+    try
+    {
+        to_r<decltype(throwing)>::convert(throwing);
+    }
+    catch (const std::runtime_error&)
+    {
+        return 1;
+    }
+    return 0;
+}
+
 } // namespace
 
 extern "C" attribute_visible void R_init_shivectors(DllInfo* dll)
 {
+    short_regions_class = R_make_altinteger_class("short_regions", "shivectors", dll);
+    R_set_altrep_Length_method(short_regions_class, short_regions_length);
+    R_set_altinteger_Elt_method(short_regions_class, short_regions_elt);
+    R_set_altinteger_Get_region_method(short_regions_class, short_regions_get_region);
+
     register_routines(dll,
         call<"total", &total>, call<"scaled", &scaled>,
         call<"positives", &positives>, call<"integer_total", &integer_total>,
@@ -108,5 +157,7 @@ extern "C" attribute_visible void R_init_shivectors(DllInfo* dll)
         call<"na_logical_matches", &na_logical_matches>,
         call<"plus_one", &plus_one>, call<"halved", &halved>, call<"na_kinds", &na_kinds>,
         call<"as_integer", &as_integer>, call<"as_numeric", &as_numeric>,
-        call<"na_values_match", &na_values_match>);
+        call<"na_values_match", &na_values_match>,
+        call<"short_regions", &short_regions>,
+        call<"caught_conversion_error", &caught_conversion_error>);
 }
