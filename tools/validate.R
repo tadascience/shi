@@ -64,7 +64,7 @@ for (consumer in c("consumer", "consumer-options", generated)) {
   stopifnot(file.copy(source_dir, stage, recursive = TRUE))
   if (consumer %in% generated) {
     run(rscript, c("--vanilla", "-e", sprintf(
-      "tada.shi::register_routines(%s)", deparse(file.path(stage, consumer))
+      "tada.shi::m(%s)", deparse(file.path(stage, consumer))
     )))
   }
   run(r, c("CMD", "INSTALL", file.path(stage, consumer)))

@@ -8,6 +8,6 @@ namespace api
 
 void nothing() {}
 
-shi::sexp second(SEXP, shi::sexp value) { return value; }
+shi::sexp second(SEXP ignored, shi::sexp value) { return value; }
 
 } // namespace api

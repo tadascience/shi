@@ -5,7 +5,7 @@ stopifnot(
   environmentIsLocked(ns$api),
   identical(ns$api$identity(value), value),
   identical(ns$api$first(value, NULL), value),
-  identical(names(formals(ns$api$first)), c("value", "arg2")),
+  identical(names(formals(ns$api$first)), c("value", "ignored")),
   identical(ns$api$second(NULL, value), value),
   is.null(ns$api$nothing()),
   is.null(ns$api$hidden)
