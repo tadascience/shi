@@ -65,6 +65,13 @@ By default, registration disables dynamic lookup and requires symbol
 objects. Pass `tada::shi::registration_options` first to change either,
 for example `{.force_symbols = false}` to allow `.Call("identity", ...)`
 when registering on `R_getEmbeddingDllInfo()`.
+
+In an R package, `tada.shi::register_routines()` can write this code:
+it registers the functions declared directly in a namespace, `api` by
+default, with no annotation, and generates their R functions. It finds
+the functions by scanning the sources; the compiler still checks every
+signature through `call`.
+
 The trampoline translates C++ exceptions into R errors after C++
 exception handling completes. The resulting condition is a plain
 `simpleError`: this is provisional and may become a classed condition
