@@ -44,8 +44,8 @@ garbage-collection protection with the caller. A value received as a
 new R objects as needed before operations that allocate.
 
 Register the DLL's complete set of `.Call` routines in its initializer.
-The compiler derives arity from each function. Parameters are passed by
-value as `SEXP` or `tada::shi::sexp`. A `void` result maps to R's `NULL`.
+The compiler derives arity from each function, and converts arguments
+and results (see below). A `void` result maps to R's `NULL`.
 
 ```cpp
 #include <tada/shi/all>
@@ -73,6 +73,60 @@ as cpp11 does, and R truncates the message to
 `getOption("warning.length")` (1,000 bytes by default, 8,170 at most).
 R non-local exits require an explicit execution boundary wherever they
 could skip C++ destruction.
+
+### Vectors and values
+
+`vector_view<T>` is a borrowed, read-only view of an R atomic vector. It
+is a C++20 random-access, sized, borrowed view, so standard algorithms and
+range adaptors apply directly.
+
+| View | Element | NA |
+| --- | --- | --- |
+| `doubles_view` | `double` | `NA_REAL`, inside the value range |
+| `integers_view` | `int` | `NA_INTEGER`, inside the value range |
+| `vector_view<numeric>` | `numeric` | `is_na()`, distinct from `is_nan()` |
+| `vector_view<integer>` | `integer` | `is_na()` |
+| `logicals_view` | `logical` | `is_na()` |
+| `raws_view` | `std::byte` | none |
+
+`logical`, `integer` and `numeric` follow R's NA semantics: three-valued
+logic for `logical`, NA propagation (and NA on integer overflow) for
+arithmetic. They have no ordering operators, because R's comparisons with
+NA give NA, and `==` compares identity.
+
+Views never materialize ALTREP vectors. They use R's data pointer when it
+exists, and otherwise read the vector region by region
+(`*_GET_REGION`), which calls into R and may signal an R error. Because
+the storage may not be contiguous, views do not model
+`std::ranges::contiguous_range`; `span()` returns contiguous storage only
+when R already has it.
+
+Registered routines take views and scalars as arguments, and return
+scalars or ranges, including lazy ones:
+
+```cpp
+using namespace tada::shi;
+
+double total(doubles_view x) { return std::accumulate(x.begin(), x.end(), 0.0); }
+
+auto scaled(doubles_view x, double k)
+{
+    return x | std::views::transform([k](double v) { return v * k; });
+}
+```
+
+- `double` and `numeric` accept a length-one double or integer (`42L`
+  becomes `42`). `int` and `integer` accept a length-one integer or a
+  whole double within range. NA stays NA. `logical` accepts a length-one
+  logical; `bool` also, but rejects NA.
+- A forward range of `double`, `int`, `numeric`, `integer`, `logical`,
+  `bool` or `std::byte` becomes a new R vector. Arguments stay reachable
+  until the routine returns, so lazy views over them are safe to return.
+- Specialize `tada::shi::from_r` and `tada::shi::to_r` for other types.
+- Argument and result types must be trivially destructible, because an R
+  error during conversion would skip their destructors. Owning
+  containers such as `std::vector` are therefore rejected until explicit
+  unwind protection exists (#1).
 
 CMake installs the headers and the `tada::shi` interface target.
 Standalone consumers supply the R include directory and link to R as

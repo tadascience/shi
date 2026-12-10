@@ -8,7 +8,9 @@
 #include <exception>
 #include <limits>
 #include <string_view>
+#include <type_traits>
 
+#include <tada/shi/conversion>
 #include <tada/shi/sexp>
 #include <R_ext/Rdynload.h>
 
@@ -31,17 +33,19 @@ struct fixed_string
     constexpr std::string_view view() const noexcept { return {value, N - 1}; }
 };
 
+// An R error can leave a registered routine by a longjmp at any point of
+// argument or result conversion, skipping C++ destructors. Arguments and
+// results are therefore trivially destructible: views, scalars, handles and
+// lazy ranges over arguments, not owning containers.
 template <typename T>
-concept call_object = std::same_as<T, SEXP> || std::same_as<T, sexp>;
+concept call_argument =
+    std::same_as<T, std::remove_cv_t<T>> && from_r_convertible<T> &&
+    std::is_trivially_destructible_v<T>;
 
 template <typename T>
-T call_argument(SEXP value) noexcept
-{
-    if constexpr (std::same_as<T, sexp>)
-        return sexp{value};
-    else
-        return value;
-}
+concept call_result =
+    std::same_as<T, void> ||
+    (to_r_convertible<std::remove_cv_t<T>> && std::is_trivially_destructible_v<T>);
 
 template <auto Function, typename Signature = decltype(Function)>
 struct call_entry;
@@ -49,11 +53,13 @@ struct call_entry;
 template <auto Function, typename Result, typename... Args>
 struct call_entry<Function, Result (*)(Args...)>
 {
-    static_assert((call_object<Args> && ...),
-                  "Registered arguments must be SEXP or tada::shi::sexp by value");
-    static_assert(call_object<Result> || std::same_as<Result, void>,
-                  "Registered results must be SEXP, tada::shi::sexp or void");
-    static_assert(sizeof...(Args) <= std::numeric_limits<int>::max());
+    static_assert((call_argument<Args> && ...),
+                  "Registered arguments must be taken by value, convertible with "
+                  "tada::shi::from_r and trivially destructible");
+    static_assert(call_result<Result>,
+                  "Registered results must be void, or convertible with "
+                  "tada::shi::to_r and trivially destructible");
+    static_assert(sizeof...(Args) <= 65, ".Call accepts at most 65 arguments");
 
     template <typename>
     using r_argument = SEXP;
@@ -65,16 +71,13 @@ struct call_entry<Function, Result (*)(Args...)>
         {
             if constexpr (std::same_as<Result, void>)
             {
-                Function(call_argument<Args>(args)...);
+                Function(from_r<Args>::convert(args)...);
                 return R_NilValue;
-            }
-            else if constexpr (std::same_as<Result, sexp>)
-            {
-                return Function(call_argument<Args>(args)...).get();
             }
             else
             {
-                return Function(call_argument<Args>(args)...);
+                return to_r<std::remove_cv_t<Result>>::convert(
+                    Function(from_r<Args>::convert(args)...));
             }
         }
         catch (const std::exception& exception)
@@ -92,7 +95,9 @@ struct call_entry<Function, Result (*)(Args...)>
 
     static R_CallMethodDef definition(const char* name) noexcept
     {
-        return {name, reinterpret_cast<DL_FUNC>(&invoke), static_cast<int>(sizeof...(Args))};
+        // Through void (*)(), the conventional generic function pointer type.
+        auto generic = reinterpret_cast<void (*)()>(&invoke);
+        return {name, reinterpret_cast<DL_FUNC>(generic), static_cast<int>(sizeof...(Args))};
     }
 };
 
