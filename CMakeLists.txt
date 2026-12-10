@@ -3,6 +3,11 @@ project(shi LANGUAGES CXX)
 
 include(GNUInstallDirs)
 
+option(SHI_INSTALL_TOOLS "Install the standalone shi maintainer command" OFF)
+if(SHI_INSTALL_TOOLS)
+    install(PROGRAMS tools/shi DESTINATION "${CMAKE_INSTALL_BINDIR}")
+endif()
+
 add_library(shi INTERFACE)
 add_library(tada::shi ALIAS shi)
 target_compile_features(shi INTERFACE cxx_std_20)

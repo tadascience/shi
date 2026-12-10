@@ -1,0 +1,10 @@
+Package: shigenerator
+Title: Build-Aware Registration Integration Test
+Version: 0.0.0.9000
+Authors@R: person("shi", "Contributors", email = "romain@tada.science",
+    role = c("aut", "cre"))
+Description: Exercises shi's installed headers and native routine registration.
+License: MIT + file LICENSE
+Encoding: UTF-8
+LinkingTo: tada.shi
+SystemRequirements: C++20
