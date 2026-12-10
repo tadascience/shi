@@ -137,7 +137,9 @@ def function_declaration(name, signature):
         raise ValueError(f"unsupported exception specification: {exception}")
     result, *parameters = (cpp_type(node) for node in signature["inner"])
     suffix = " noexcept" if exception else ""
-    return f"{result} {name}({', '.join(parameters)}){suffix};"
+    declaration = f"{result} {name}({', '.join(parameters)}){suffix};"
+    external = parameters == ["tada::shi::external_args"]
+    return declaration, external
 
 
 def r_name(name):
@@ -160,12 +162,17 @@ def write_outputs(package, name, routines):
     r = [f"# {MARKER}", "", "api <- new.env(parent = emptyenv())"]
     calls = []
     declarations_by_source = {}
-    for routine, (source, declaration, parameters) in sorted(routines.items()):
+    for routine, (source, declaration, parameters, external) in sorted(routines.items()):
         declarations_by_source.setdefault(source, []).append(declaration)
-        calls.append(f'tada::shi::dot_call<"{routine}", &::api::{routine}>')
+        descriptor = "dot_external" if external else "dot_call"
+        calls.append(f'tada::shi::{descriptor}<"{routine}", &::api::{routine}>')
+        target = f"api${r_name(routine)}"
+        if external:
+            r.append(f"{target} <- function(...) .External(C_{routine}, ...)")
+            continue
         args = ", ".join(map(r_name, parameters))
         passed = f", {args}" if args else ""
-        r.append(f"api${r_name(routine)} <- function({args}) .Call(C_{routine}{passed})")
+        r.append(f"{target} <- function({args}) .Call(C_{routine}{passed})")
     for source, declarations in sorted(declarations_by_source.items()):
         cpp += ["", f"// {source}", *declarations]
     init = name.replace(".", "_")
@@ -253,8 +260,9 @@ def generate(root):
                 continue
             source = (Path(entry["directory"]) / entry["file"]).resolve()
             source = source.relative_to(package.resolve()).as_posix()
-            for routine, declaration in function_declarations(entry, definitions_in_file).items():
-                routines[routine] = (source, declaration, definitions_in_file[routine])
+            declarations = function_declarations(entry, definitions_in_file)
+            for routine, (declaration, external) in declarations.items():
+                routines[routine] = (source, declaration, definitions_in_file[routine], external)
 
         write_outputs(package, name, routines)
         run([*install, "-l", library, package])

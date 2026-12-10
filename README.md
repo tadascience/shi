@@ -66,6 +66,14 @@ By default, registration disables dynamic lookup and requires symbol
 objects. Pass `tada::shi::registration_options` first to change either,
 for example `{.force_symbols = false}` to allow `.Call("identity", ...)`
 when registering on `R_getEmbeddingDllInfo()`.
+
+Use `tada::shi::dot_external<"name", &function>` in the same
+`register_routines()` call to register a variadic `.External()` routine.
+The C++ function takes one `tada::shi::external_args` by value and follows
+the same result rules as `.Call()`. The argument view borrows the actual
+arguments in order for the duration of the call. Dereferencing an iterator
+yields a `sexp` value, and `tag()` gives the argument's name as an R symbol
+or `R_NilValue` for an unnamed argument.
 The trampoline translates C++ exceptions into R errors after C++
 exception handling completes. The resulting condition is a plain
 `simpleError`: this is provisional and may become a classed condition
@@ -114,6 +122,9 @@ directly in the global `api` namespace, using the active preprocessor
 configuration and the parameter names from each definition. The
 prototype targets regular C++ functions with signatures expressible
 using types in the public shi and R headers.
+
+A function with a single `tada::shi::external_args` parameter is registered
+with `dot_external`. Its R wrapper is `function(...) .External(C_name, ...)`.
 
 The first build disregards existing generated C++ and R files. The
 command then builds and loads the package with fresh files before

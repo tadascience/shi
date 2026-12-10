@@ -112,6 +112,7 @@ if (generator) {
       cpp[source_comments[2L] + 1L],
       "tada::shi::sexp second(SEXPREC*, tada::shi::sexp) noexcept;"
     ),
+    '        tada::shi::dot_external<"sum_integers", &::api::sum_integers>);' %in% cpp,
     length(descriptors) == 3L,
     all(startsWith(descriptors, "        tada::shi::dot_call<"))
   )
