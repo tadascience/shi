@@ -1,0 +1,1 @@
+useDynLib(shiapi, .registration = TRUE, .fixes = "C_")

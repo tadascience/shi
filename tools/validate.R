@@ -55,13 +55,21 @@ dir.create(file.path(package, "inst", "include"), recursive = TRUE, showWarnings
 stopifnot(file.copy("include/tada", file.path(package, "inst", "include"), recursive = TRUE))
 
 r <- file.path(R.home("bin"), "R")
+rscript <- file.path(R.home("bin"), "Rscript")
 run(r, c("CMD", "INSTALL", package))
-for (consumer in c("consumer", "consumer-options")) {
+# consumer-api has no registration code of its own: tada.shi generates it.
+generated <- "consumer-api"
+for (consumer in c("consumer", "consumer-options", generated)) {
   source_dir <- file.path("tests", consumer)
   stopifnot(file.copy(source_dir, stage, recursive = TRUE))
+  if (consumer %in% generated) {
+    run(rscript, c("--vanilla", "-e", sprintf(
+      "tada.shi::register_routines(%s)", deparse(file.path(stage, consumer))
+    )))
+  }
   run(r, c("CMD", "INSTALL", file.path(stage, consumer)))
   for (test in list.files(file.path(source_dir, "tests"), full.names = TRUE)) {
-    run(file.path(R.home("bin"), "Rscript"), c("--vanilla", test))
+    run(rscript, c("--vanilla", test))
   }
 }
 

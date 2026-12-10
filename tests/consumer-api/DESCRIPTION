@@ -1,0 +1,11 @@
+Package: shiapi
+Title: Integration Test for Generated Registration
+Version: 0.0.0.9000
+Authors@R: person("shi", "Contributors", email = "romain@tada.science",
+    role = c("aut", "cre"))
+Description: Exercises the registration that tada.shi generates for the
+    functions of a C++ namespace.
+License: MIT + file LICENSE
+Encoding: UTF-8
+LinkingTo: tada.shi
+SystemRequirements: C++20
