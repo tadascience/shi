@@ -14,6 +14,11 @@
 #include <tada/shi/integer>
 #include <tada/shi/logical>
 #include <tada/shi/numeric>
+// shi uses the Rf_-prefixed API. Without R_NO_REMAP, R defines macros such
+// as length() that break standard headers included afterwards.
+#ifndef R_NO_REMAP
+#define R_NO_REMAP
+#endif
 #include <Rinternals.h>
 
 namespace tada::shi

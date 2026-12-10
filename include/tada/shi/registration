@@ -13,6 +13,11 @@
 #include <tada/shi/conversion>
 #include <tada/shi/external_args>
 #include <tada/shi/sexp>
+// shi uses the Rf_-prefixed API. Without R_NO_REMAP, R defines macros such
+// as length() that break standard headers included afterwards.
+#ifndef R_NO_REMAP
+#define R_NO_REMAP
+#endif
 #include <R_ext/Rdynload.h>
 
 namespace tada::shi
