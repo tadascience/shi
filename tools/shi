@@ -86,11 +86,34 @@ def definitions(entry):
             yield node, parameters
 
 
+# Typedefs whose underlying type differs across platforms (for example
+# std::int64_t is long on Linux and long long on macOS). They keep their name
+# so that generated declarations match the definitions everywhere.
+STD_TYPEDEFS = {
+    *(f"{sign}int{bits}_t" for sign in ("", "u") for bits in (8, 16, 32, 64)),
+    "intptr_t", "uintptr_t", "intmax_t", "uintmax_t", "size_t", "ptrdiff_t",
+}
+R_TYPEDEFS = {"SEXP", "R_xlen_t", "R_len_t", "Rbyte", "Rcomplex"}
+
+
+UNNAMEABLE = ("(lambda at ", "(unnamed ", "(anonymous ")
+
+
 def cpp_type(node):
     """Spell public types using the resolved type nodes from Clang."""
     kind = node["kind"]
+    spelling = node.get("type", {}).get("qualType", "")
+    if any(marker in spelling for marker in UNNAMEABLE):
+        raise ValueError("its signature has a type that cannot be named in another "
+                         f"translation unit, such as a lambda: {spelling}")
+    if kind in {"TypedefType", "UsingType"}:
+        name = node.get("decl", {}).get("name")
+        if name in STD_TYPEDEFS:
+            return f"std::{name}"
+        if name in R_TYPEDEFS:
+            return name
     if kind in {"BuiltinType", "RecordType", "EnumType"}:
-        return node["type"]["qualType"]
+        return spelling
     child = node.get("inner", [])
     if kind in {"ElaboratedType", "TypedefType", "UsingType", "SubstTemplateTypeParmType",
                 "AutoType", "DecltypeType", "TemplateSpecializationType", "ParenType"} and child:
@@ -121,7 +144,10 @@ def function_declarations(entry, routines):
             decltype = node["inner"][0]
             pointer = decltype["inner"][-1]
             signature = pointer["inner"][0]
-            result[name] = function_declaration(name, signature)
+            try:
+                result[name] = function_declaration(name, signature)
+            except ValueError as error:
+                raise ValueError(f"{source.name}: api::{name}: {error}") from None
     finally:
         source.write_bytes(original)
     if result.keys() != routines.keys():
@@ -157,7 +183,8 @@ def package_name(path):
 
 
 def write_outputs(package, name, routines):
-    cpp = [f"// {MARKER}", "#include <tada/shi/all>", "#include <R_ext/Visibility.h>",
+    cpp = [f"// {MARKER}", "#include <cstddef>", "#include <cstdint>",
+           "#include <tada/shi/all>", "#include <R_ext/Visibility.h>",
            "", "namespace api {"]
     r = [f"# {MARKER}", "", "api <- new.env(parent = baseenv())"]
     calls = []
