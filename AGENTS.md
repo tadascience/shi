@@ -145,9 +145,12 @@ cpp11, Rcpp and RInside solve parts of the same problem.
 
 - Use CMake as the primary build system for the standalone C++ library.
   Keep targets, installation and downstream consumption checks in CMake.
-- Consider Pixi for reproducible contributor and CI environments as
-  toolchain needs grow. The build remains usable with CMake and an
-  independently provisioned toolchain.
+- Pixi provides the reproducible contributor environment: R, the
+  compilers R was built with, CMake and testthat from conda-forge,
+  locked in `pixi.lock`. The build remains usable with CMake and an
+  independently provisioned toolchain, and CI also validates with the
+  toolchains CRAN uses (`r-lib/actions/setup-r`), which are those of
+  tada.shi's users.
 - The R distribution lives in
   [tada.shi](https://github.com/tadascience/tada.shi), which syncs the
   headers from a recorded shi commit. Follow its contributor guide for
@@ -155,9 +158,9 @@ cpp11, Rcpp and RInside solve parts of the same problem.
 
 ## Validation
 
-Run `Rscript --vanilla tools/validate.R` to check the CMake installation,
-check tada.shi with the current headers, and exercise installed
-downstream packages. See the README for the public header convention.
+Run `pixi run validate` (or `Rscript --vanilla tools/validate.R` with
+your own toolchain) to check the CMake installation, check tada.shi with
+the current headers, and exercise installed downstream packages. See the README for the public header convention.
 
 Expected coverage, described in the issues:
 

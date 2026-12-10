@@ -23,3 +23,22 @@ jobs:
       - name: Check standalone and R package installations
         shell: bash
         run: Rscript --vanilla tools/validate.R
+
+  # The same validation in the locked pixi environment (conda-forge R and
+  # compilers), as contributors run it locally.
+  pixi:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Windows: see the platforms in pixi.toml.
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          pixi-version: v0.86.0
+          cache: true
+          locked: true
+      - name: Check standalone and R package installations
+        run: pixi run validate

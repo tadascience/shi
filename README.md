@@ -80,7 +80,10 @@ needed. The [tada.shi](https://github.com/tadascience/tada.shi) package
 distributes the same headers to R packages via `LinkingTo`; it syncs
 them from a recorded shi commit.
 
-`Rscript --vanilla tools/validate.R` checks the CMake installation,
+`pixi run validate` runs `Rscript --vanilla tools/validate.R` in a
+locked environment with R, compilers and CMake from conda-forge (see
+[pixi](https://pixi.sh)). The script also runs with your own toolchain.
+It checks the CMake installation,
 checks out tada.shi with the current headers, runs `R CMD check` on it
 and runs the downstream R integration tests. It uses the tada.shi branch
 with the same name as the current shi branch when one exists, for joint
