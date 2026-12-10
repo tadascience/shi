@@ -1,0 +1,131 @@
+library(shivectors)
+
+fails_with <- function(expr, pattern) {
+  message <- tryCatch({ expr; NA_character_ }, error = conditionMessage)
+  !is.na(message) && grepl(pattern, message)
+}
+
+# Ordinary vectors, range algorithms and lazy results.
+x <- c(1.5, -2, 4)
+stopifnot(
+  identical(total(x), 3.5),
+  identical(total(numeric()), 0),
+  identical(scaled(x, 2), c(3, -4, 8)),
+  identical(scaled(numeric(), 2), numeric()),
+  identical(positives(c(-1L, 0L, 3L, 5L)), 2L),
+  identical(evens(c(1L, 2L, 4L, 7L)), c(2L, 4L)),
+  identical(reversed_raws(as.raw(1:3)), as.raw(3:1)),
+  has_span(x)
+)
+
+# Element access.
+stopifnot(
+  identical(element(c(5L, 6L, 7L), 1L), 6L),
+  identical(checked_element(x, 2L), 4),
+  fails_with(checked_element(x, 3L), "out of range")
+)
+
+# Logical values and three-valued logic.
+stopifnot(
+  na_logical_matches(NULL),
+  identical(negated(c(TRUE, FALSE, NA)), c(FALSE, TRUE, NA)),
+  identical(any_true(c(FALSE, NA)), NA),
+  identical(any_true(c(FALSE, NA, TRUE)), TRUE),
+  identical(any_true(logical()), FALSE)
+)
+
+# NA-aware integer and numeric.
+stopifnot(
+  na_values_match(NULL),
+  identical(plus_one(c(1L, NA, .Machine$integer.max)), c(2L, NA, NA)),
+  identical(halved(c(3, NA, NaN)), c(1.5, NA, NaN)),
+  is.na(halved(NA_real_)) && !is.nan(halved(NA_real_)),
+  identical(na_kinds(c(1, NA, NaN)), c(0L, 1L, 2L)),
+  identical(as_integer(NA_integer_), NA_integer_),
+  identical(as_integer(7), 7L),
+  identical(as_numeric(42L), 42),
+  identical(as_numeric(NA_integer_), NA_real_),
+  identical(plus_one(seq_len(70L)), seq_len(70L) + 1L)
+)
+
+# Scalar conversions.
+stopifnot(
+  identical(as_double(42L), 42),
+  identical(as_double(NA_integer_), NA_real_),
+  identical(as_double(2.5), 2.5),
+  identical(as_int(3), 3L),
+  identical(as_int(NA_real_), NA_integer_),
+  identical(as_int(-2147483647), -2147483647L),
+  identical(as_logical(NA), NA),
+  identical(as_bool(TRUE), TRUE),
+  fails_with(as_double("1"), "length-one double or integer"),
+  fails_with(as_double(c(1, 2)), "length 2"),
+  fails_with(as_double(TRUE), "got a logical"),
+  fails_with(as_int(2.5), "whole double"),
+  fails_with(as_int(3e9), "whole double"),
+  fails_with(as_bool(NA), "got NA"),
+  fails_with(total(1L), "expected a double vector, got integer")
+)
+
+# ALTREP compact sequences: traversal reads regions and never materializes.
+# Expected values come from a separate copy: some R functions materialize.
+for (n in c(2L, 63L, 64L, 65L, 1000L)) {
+  s <- seq_len(n)
+  expected <- as.integer(seq_len(n) + 0L)
+  stopifnot(!contiguous(s))
+  results <- list(
+    integer_total(s), copy_integers(s), reversed(s), evens(s),
+    nth(s, n - 1L), element(s, n - 1L)
+  )
+  stopifnot(
+    !contiguous(s),
+    identical(results[[1]], sum(as.double(expected))),
+    identical(results[[2]], expected),
+    identical(results[[3]], rev(expected)),
+    identical(results[[4]], expected[expected %% 2L == 0L]),
+    identical(results[[5]], n),
+    identical(results[[6]], n)
+  )
+}
+d <- 1e10:(1e10 + 199)
+expected <- 1e10 + 0:199
+stopifnot(!contiguous(d), !has_span(d))
+results <- list(total(d), scaled(d, 1))
+stopifnot(
+  !contiguous(d),
+  identical(results[[1]], sum(expected)),
+  identical(results[[2]], expected)
+)
+
+# Garbage collection while results are filled from lazy ranges.
+gctorture(TRUE)
+tryCatch(
+  stopifnot(
+    identical(scaled(c(1, 2, 3), 2), c(2, 4, 6)),
+    identical(reversed(seq_len(70L)), rev(seq_len(70L)) + 0L)
+  ),
+  finally = gctorture(FALSE)
+)
+
+# Region reads may return fewer elements than requested.
+for (n in c(1L, 8L, 65L, 130L)) {
+  s <- short_regions(n)
+  stopifnot(
+    !contiguous(s),
+    identical(integer_total(s), as.double(sum(seq_len(n)))),
+    identical(copy_integers(s), seq_len(n)),
+    identical(reversed(s), rev(seq_len(n)))
+  )
+}
+
+# A C++ exception during result conversion keeps the protection stack
+# balanced. R reports an imbalance on stderr, not as a condition.
+output <- system2(
+  file.path(R.home("bin"), "Rscript"),
+  c("--vanilla", "-e", shQuote("stopifnot(shivectors::caught_conversion_error(1:3) == 1L)")),
+  stdout = TRUE, stderr = TRUE
+)
+stopifnot(
+  is.null(attr(output, "status")),
+  !any(grepl("stack imbalance", output, fixed = TRUE))
+)

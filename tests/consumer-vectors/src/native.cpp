@@ -1,0 +1,163 @@
+#include <algorithm>
+#include <numeric>
+#include <ranges>
+
+#include <stdexcept>
+
+#include <tada/shi/all>
+#include <R_ext/Altrep.h>
+#include <R_ext/Visibility.h>
+
+namespace
+{
+
+using namespace tada::shi;
+
+double total(doubles_view x) { return std::accumulate(x.begin(), x.end(), 0.0); }
+
+auto scaled(doubles_view x, double k)
+{
+    return x | std::views::transform([k](double value) { return value * k; });
+}
+
+int positives(integers_view x)
+{
+    return static_cast<int>(std::ranges::count_if(x, [](int value) { return value > 0; }));
+}
+
+double integer_total(integers_view x) { return std::accumulate(x.begin(), x.end(), 0.0); }
+
+// Not sized: the result conversion counts, then copies.
+auto evens(integers_view x)
+{
+    return x | std::views::filter([](int value) { return value % 2 == 0; });
+}
+
+integers_view copy_integers(integers_view x) { return x; }
+
+auto reversed(integers_view x) { return x | std::views::reverse; }
+
+int nth(integers_view x, int i) { return x.begin()[i]; }
+
+int element(integers_view x, int i) { return x[i]; }
+
+double checked_element(doubles_view x, int i) { return x.at(i); }
+
+auto negated(logicals_view x)
+{
+    return x | std::views::transform([](logical value) { return !value; });
+}
+
+logical any_true(logicals_view x)
+{
+    return std::accumulate(x.begin(), x.end(), logical(false),
+                           [](logical a, logical b) { return a | b; });
+}
+
+auto reversed_raws(raws_view x) { return x | std::views::reverse; }
+
+// NA-aware arithmetic: NA propagates, overflow gives NA.
+auto plus_one(vector_view<integer> x)
+{
+    return x | std::views::transform([](integer value) { return value + 1; });
+}
+
+auto halved(vector_view<numeric> x)
+{
+    return x | std::views::transform([](numeric value) { return value / 2.0; });
+}
+
+auto na_kinds(vector_view<numeric> x)
+{
+    return x | std::views::transform([](numeric value) {
+               return value.is_na() ? 1 : value.is_nan() ? 2 : 0;
+           });
+}
+
+integer as_integer(integer x) { return x; }
+numeric as_numeric(numeric x) { return x; }
+
+bool na_values_match(SEXP)
+{
+    return na_integer.to_r() == NA_INTEGER && R_IsNA(na_numeric.to_r()) &&
+           numeric(NA_REAL).is_na() && !numeric(R_NaN).is_na() && numeric(R_NaN).is_nan();
+}
+
+bool contiguous(SEXP x) { return DATAPTR_OR_NULL(x) != nullptr; }
+
+bool has_span(doubles_view x) { return x.span().has_value(); }
+
+double as_double(double x) { return x; }
+int as_int(int x) { return x; }
+bool as_bool(bool x) { return x; }
+logical as_logical(logical x) { return x; }
+
+bool na_logical_matches(SEXP) { return na_logical.to_r() == NA_LOGICAL; }
+
+// An ALTREP integer vector 1..n whose region reads return at most two
+// elements, as R allows, and which has no data pointer.
+R_altrep_class_t short_regions_class;
+
+R_xlen_t short_regions_length(SEXP x) { return INTEGER_ELT(R_altrep_data1(x), 0); }
+
+int short_regions_elt(SEXP, R_xlen_t i) { return static_cast<int>(i + 1); }
+
+R_xlen_t short_regions_get_region(SEXP x, R_xlen_t i, R_xlen_t n, int* buffer)
+{
+    const R_xlen_t count = std::min({n, R_xlen_t{2}, short_regions_length(x) - i});
+    for (R_xlen_t k = 0; k < count; ++k)
+        buffer[k] = static_cast<int>(i + k + 1);
+    return count;
+}
+
+SEXP short_regions(int n)
+{
+    return R_new_altrep(short_regions_class, Rf_ScalarInteger(n), R_NilValue);
+}
+
+// A range that throws during result conversion, caught in C++: the
+// conversion must leave R's protection stack balanced.
+int caught_conversion_error(integers_view x)
+{
+    auto throwing = x | std::views::transform([](int value) {
+                        if (value == 2)
+                            throw std::runtime_error("second element");
+                        return value;
+                    });
+    try
+    {
+        to_r<decltype(throwing)>::convert(throwing);
+    }
+    catch (const std::runtime_error&)
+    {
+        return 1;
+    }
+    return 0;
+}
+
+} // namespace
+
+extern "C" attribute_visible void R_init_shivectors(DllInfo* dll)
+{
+    short_regions_class = R_make_altinteger_class("short_regions", "shivectors", dll);
+    R_set_altrep_Length_method(short_regions_class, short_regions_length);
+    R_set_altinteger_Elt_method(short_regions_class, short_regions_elt);
+    R_set_altinteger_Get_region_method(short_regions_class, short_regions_get_region);
+
+    register_routines(dll,
+        dot_call<"total", &total>, dot_call<"scaled", &scaled>,
+        dot_call<"positives", &positives>, dot_call<"integer_total", &integer_total>,
+        dot_call<"evens", &evens>, dot_call<"copy_integers", &copy_integers>,
+        dot_call<"reversed", &reversed>, dot_call<"nth", &nth>, dot_call<"element", &element>,
+        dot_call<"checked_element", &checked_element>, dot_call<"negated", &negated>,
+        dot_call<"any_true", &any_true>, dot_call<"reversed_raws", &reversed_raws>,
+        dot_call<"contiguous", &contiguous>, dot_call<"has_span", &has_span>,
+        dot_call<"as_double", &as_double>, dot_call<"as_int", &as_int>,
+        dot_call<"as_bool", &as_bool>, dot_call<"as_logical", &as_logical>,
+        dot_call<"na_logical_matches", &na_logical_matches>,
+        dot_call<"plus_one", &plus_one>, dot_call<"halved", &halved>, dot_call<"na_kinds", &na_kinds>,
+        dot_call<"as_integer", &as_integer>, dot_call<"as_numeric", &as_numeric>,
+        dot_call<"na_values_match", &na_values_match>,
+        dot_call<"short_regions", &short_regions>,
+        dot_call<"caught_conversion_error", &caught_conversion_error>);
+}

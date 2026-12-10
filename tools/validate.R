@@ -56,7 +56,7 @@ stopifnot(file.copy("include/tada", file.path(package, "inst", "include"), recur
 
 r <- file.path(R.home("bin"), "R")
 run(r, c("CMD", "INSTALL", package))
-for (consumer in c("consumer", "consumer-options")) {
+for (consumer in c("consumer", "consumer-options", "consumer-vectors")) {
   source_dir <- file.path("tests", consumer)
   stopifnot(file.copy(source_dir, stage, recursive = TRUE))
   run(r, c("CMD", "INSTALL", file.path(stage, consumer)))
