@@ -122,6 +122,20 @@ if (generator) {
   run(r, c("CMD", "INSTALL", consumer))
   run(file.path(R.home("bin"), "Rscript"),
       c("--vanilla", file.path(consumer, "tests", "generate.R")))
+
+  # A namespace named by Config/tada.shi/namespace in DESCRIPTION.
+  consumer <- file.path(stage, "consumer-generator-exports")
+  stopifnot(file.copy("tests/consumer-generator-exports", stage, recursive = TRUE))
+  run(file.path(prefix, "bin", "shi"), c("generate-r-bindings", consumer))
+  stopifnot(
+    "exports <- new.env(parent = emptyenv())" %in%
+      readLines(file.path(consumer, "R", "shi-routines.R")),
+    '        tada::shi::dot_call<"twice", &::exports::twice>);' %in%
+      readLines(file.path(consumer, "src", "shi-routines.cpp"))
+  )
+  run(r, c("CMD", "INSTALL", consumer))
+  run(file.path(R.home("bin"), "Rscript"),
+      c("--vanilla", file.path(consumer, "tests", "exports.R")))
 }
 
 setwd(stage)

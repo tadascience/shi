@@ -173,7 +173,10 @@ The package should use `LinkingTo: tada.shi`, `CXX_STD = CXX20` in
 The command builds a temporary copy with `R CMD INSTALL` and captures
 Clang's compile commands. It reads the AST for function definitions
 directly in the global `api` namespace, using the active preprocessor
-configuration and the parameter names from each definition. The
+configuration and the parameter names from each definition. To register
+another global namespace, name it in `DESCRIPTION`, for example
+`Config/tada.shi/namespace: exports`. The R functions then live in an
+environment of the same name: `exports::f` in C++ is `exports$f()` in R. The
 prototype targets regular C++ functions with signatures expressible
 using types in the public shi and R headers.
 
