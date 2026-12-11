@@ -1,0 +1,12 @@
+# Paths whose changes need a closer review, and why.
+# For reviewers, human or AI. Format: https://github.com/tadascience/team/blob/main/critical-paths.md
+
+[[critical]]
+paths = ["include/tada/shi/"]
+reason = "the public API; lifetimes, unwind protection, R semantics"
+review = "deep"
+
+[[critical]]
+paths = ["include/tada/shi/all", "CMakeLists.txt", "cmake/"]
+reason = "include paths and installation that tada.shi and downstream packages rely on"
+review = "ecosystem"
