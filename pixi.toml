@@ -8,7 +8,7 @@ channels = ["conda-forge"]
 platforms = ["osx-arm64", "osx-64", "linux-64"]
 
 [dependencies]
-r-base = "4.5.*"
+r-base = "4.6.*"
 r-testthat = "*"
 cmake = "*"
 ninja = "*"
