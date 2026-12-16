@@ -49,6 +49,7 @@ interface.
 | #12 | Ownership diagnostics and lifetime testing |
 | #13 | Graphics devices |
 | #14 | Condition observation and handling |
+| #50 | Environments, bindings and promises |
 
 Read the issues of the area you work on, including their comments,
 before proposing or changing a design.
