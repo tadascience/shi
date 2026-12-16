@@ -32,6 +32,29 @@ options(old)
 
 gctorture(TRUE)
 tryCatch(
-  stopifnot(identical(identity_sexp(list(value)), list(value))),
+  stopifnot(
+    identical(identity_sexp(list(value)), list(value)),
+    is.null(.Call(shiconsumer:::C_lock, "api"))
+  ),
   finally = gctorture(FALSE)
 )
+
+# R_init_shiconsumer() locked the lazy-loaded api environment.
+api <- shiconsumer:::api
+stopifnot(
+  environmentIsLocked(api),
+  bindingIsLocked("identity", api),
+  identical(api$identity(value), value)
+)
+
+# lock_r_functions() looks only in the namespace itself, not in the
+# environments it inherits from, here the global environment.
+decoy <- new.env()
+decoy$f <- function() NULL
+assign("decoy", decoy, envir = globalenv())
+stopifnot(
+  inherits(try(.Call(shiconsumer:::C_lock, "decoy"), silent = TRUE), "try-error"),
+  !environmentIsLocked(decoy),
+  !bindingIsLocked("f", decoy)
+)
+rm(decoy, envir = globalenv())
