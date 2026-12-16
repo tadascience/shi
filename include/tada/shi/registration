@@ -202,18 +202,32 @@ void register_routines(DllInfo* dll,
 // environment is locked, but not the locks of its bindings.
 //
 // The package must be loading through its namespace, as library() and
-// loadNamespace() do. Signals an R error if environment is not an
-// environment there.
+// loadNamespace() do. Only the namespace's own bindings are searched, not
+// its imports, base or the search path. Signals an R error if environment
+// is not bound to an environment there.
 inline void lock_r_functions(const char* package, const char* environment)
 {
     SEXP name = PROTECT(Rf_mkString(package));
     SEXP ns = PROTECT(R_FindNamespace(name));
-    SEXP symbol = Rf_install(environment);
+    // Lazy-loaded R code is bound to promises: both lookups force them.
 #if R_VERSION >= R_Version(4, 5, 0)
-    SEXP env = PROTECT(R_getVar(symbol, ns, FALSE));
+    SEXP env = PROTECT(R_getVar(Rf_install(environment), ns, FALSE));
 #else
-    // Lazy-loaded R code is bound to promises: evaluate to force them.
-    SEXP env = PROTECT(Rf_eval(symbol, ns));
+    // get(environment, envir = ns, inherits = FALSE), with base's get.
+    SEXP call = PROTECT(Rf_allocVector(LANGSXP, 4));
+    SEXP cell = call;
+    SETCAR(cell, Rf_install("get"));
+    cell = CDR(cell);
+    SETCAR(cell, Rf_mkString(environment));
+    cell = CDR(cell);
+    SETCAR(cell, ns);
+    SET_TAG(cell, Rf_install("envir"));
+    cell = CDR(cell);
+    SETCAR(cell, Rf_ScalarLogical(FALSE));
+    SET_TAG(cell, Rf_install("inherits"));
+    SEXP env = Rf_eval(call, R_BaseNamespace);
+    UNPROTECT(1);
+    PROTECT(env);
 #endif
     if (TYPEOF(env) != ENVSXP)
         Rf_error("'%s' in namespace '%s' is not an environment", environment, package);
